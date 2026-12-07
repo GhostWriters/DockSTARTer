@@ -97,7 +97,12 @@ git_version_into() {
 			Branch="${CheckBranch}"
 		elif git -C "${GitPath}" rev-parse --quiet --verify "${CheckBranch}^{commit}" &> /dev/null; then
 			commitish="${CheckBranch}"
-			git_best_branch_into Branch "${GitPath}"
+			if [[ $(git -C "${GitPath}" rev-parse "${CheckBranch}^{commit}") == "$(git -C "${GitPath}" rev-parse HEAD)" ]]; then
+				# The current commit, named like the current version.
+				git_branch_into Branch "${GitPath}"
+			else
+				git_best_branch_into Branch "${GitPath}"
+			fi
 			if [[ -z ${Branch-} ]]; then
 				Branch="${CheckBranch}"
 			fi
@@ -220,8 +225,18 @@ git_resolve_update_target_into() {
 	if [[ ${CurrentBranch} == "${RequestedBranch}" ]] && git -C "${GitPath}" merge-base --is-ancestor "${LatestTag}" HEAD 2> /dev/null; then
 		# Current HEAD is already at or ahead of the latest tag and we're
 		# staying on the same branch -- report no update by returning the
-		# current branch name unchanged.
-		_grti_out_="${CurrentBranch}"
+		# latest tag when HEAD is that release, else the current commit.
+		# Not the branch name: that would be read as origin/<branch>, whose
+		# tip may be past the latest tag.
+		local HeadHash
+		HeadHash="$(git -C "${GitPath}" rev-parse HEAD 2> /dev/null)" || HeadHash=''
+		if [[ -z ${HeadHash} ]]; then
+			_grti_out_="${CurrentBranch}"
+		elif [[ $(git -C "${GitPath}" rev-parse "${LatestTag}^{commit}" 2> /dev/null) == "${HeadHash}" ]]; then
+			_grti_out_="${LatestTag}"
+		else
+			_grti_out_="${HeadHash}"
+		fi
 		return
 	fi
 
@@ -249,12 +264,16 @@ git_update_available() {
 		fi
 
 		# TargetRef can be a tag (e.g. the latest-release policy in
-		# git_resolve_update_target_into resolving to a tag name) or a
-		# branch -- tags aren't under refs/remotes/origin/, so try TargetRef
-		# as a tag first and fall back to origin/TargetRef as a branch.
+		# git_resolve_update_target_into resolving to a tag name), a
+		# branch, or a commit (that policy's "no update" answer) -- tags
+		# aren't under refs/remotes/origin/, so try TargetRef as a tag
+		# first, then origin/TargetRef as a branch, then as a commit.
 		Remote=$(git -C "${GitPath}" rev-parse --quiet --verify "refs/tags/${TargetRef}" 2> /dev/null) || true
 		if [[ -z ${Remote} ]]; then
-			Remote=$(git -C "${GitPath}" rev-parse "origin/${TargetRef}" 2> /dev/null || true)
+			Remote=$(git -C "${GitPath}" rev-parse --quiet --verify "origin/${TargetRef}" 2> /dev/null) || true
+		fi
+		if [[ -z ${Remote} ]]; then
+			Remote=$(git -C "${GitPath}" rev-parse --quiet --verify "${TargetRef}^{commit}" 2> /dev/null) || true
 		fi
 		[[ ${Current} != "${Remote}" ]]
 		result=$?
@@ -475,8 +494,9 @@ git_checkout_latest_release_after_clone() {
 	# therefore always at or ahead of the latest tag -- git_resolve_update_
 	# target_into's "no update" ancestor check would always fire here, so
 	# this resolves the latest reachable tag directly instead, bypassing
-	# that check, and skips entirely (no checkout, no logging) when the
-	# cloned tip already is that release.
+	# that check. When the cloned tip already is that release, it still
+	# checks out the tag (quietly), so the clone is on the release, not on
+	# DefaultBranch.
 	local GitPath=${1}
 	local DefaultBranch=${2}
 	local TargetName=${3}
@@ -491,7 +511,10 @@ git_checkout_latest_release_after_clone() {
 	TagHash=$(git -C "${GitPath}" rev-parse --quiet --verify "${LatestTag}^{commit}" 2> /dev/null) || true
 	HeadHash=$(git -C "${GitPath}" rev-parse --quiet --verify HEAD 2> /dev/null) || true
 	if [[ -n ${TagHash} && ${TagHash} == "${HeadHash}" ]]; then
-		# The cloned tip already is the latest release -- nothing to check out.
+		# The cloned tip already is the latest release.
+		RunAndLog info "git:info" \
+			fatal "Failed to switch to github ref '{{|Branch|}}${LatestTag}{{[-]}}'." \
+			git -C "${GitPath}" checkout --force "${LatestTag}"
 		return 0
 	fi
 

@@ -956,12 +956,14 @@ clone_repo() {
 		local TagHash HeadHash
 		TagHash="$(git -C "${TargetPath}" rev-parse --quiet --verify "${LatestTag}^{commit}" 2> /dev/null)" || true
 		HeadHash="$(git -C "${TargetPath}" rev-parse --quiet --verify HEAD 2> /dev/null)" || true
+		# Checks out the tag even when the cloned tip already is that
+		# release, so the clone is on the release, not on the branch.
 		if [[ -z ${TagHash} || ${TagHash} != "${HeadHash}" ]]; then
 			notice "Checking out {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} release '{{|Version|}}${LatestTag}{{[-]}}'"
-			RunAndLog info "git:info" \
-				fatal "Failed to switch to github ref '{{|Branch|}}${LatestTag}{{[-]}}'." \
-				git -C "${TargetPath}" checkout --force "${LatestTag}"
 		fi
+		RunAndLog info "git:info" \
+			fatal "Failed to switch to github ref '{{|Branch|}}${LatestTag}{{[-]}}'." \
+			git -C "${TargetPath}" checkout --force "${LatestTag}"
 	fi
 
 	if [[ ${#ARGS[@]} -eq 0 ]]; then
