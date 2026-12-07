@@ -22,6 +22,8 @@ commands_yml_merge() {
 	notice "Adding enabled app templates to merge '{{|File|}}docker-compose.yml{{[-]}}'. Please be patient, this can take a while."
 	local -a EnabledApps
 	run_script 'app_list_enabled_into_array' EnabledApps
+	# The image source each app is merged with, recorded once the merge succeeds.
+	local -A MergedSources=()
 	for APPNAME in "${EnabledApps[@]-}"; do
 		local -l appname=${APPNAME}
 		local AppName
@@ -96,6 +98,7 @@ commands_yml_merge() {
 					yml_merge_add_optional_file "${appname}" "*.devices.yml" "${ImageSource}"
 				fi
 				COMPOSE_FILE="${COMPOSE_FILE}:${main_yml}"
+				MergedSources["${APPNAME}"]="${ImageSource}"
 				info "All configurations for '{{|App|}}${AppName}{{[-]}}' are included."
 			else
 				error "File '{{|File|}}${main_yml}{{[-]}}' does not exist."
@@ -137,6 +140,13 @@ commands_yml_merge() {
 	rm -f "${MKTEMP_COMPOSE_YML}"
 	info "Merging '{{|File|}}docker-compose.yml{{[-]}}' complete."
 	run_script 'unset_needs_yml_merge'
+
+	# Warns for each app whose image source changed since its last merge.
+	for APPNAME in "${EnabledApps[@]-}"; do
+		if [[ -n ${APPNAME} && -v MergedSources["${APPNAME}"] ]]; then
+			run_script 'app_image_source_note' "${APPNAME}" "${MergedSources["${APPNAME}"]}"
+		fi
+	done
 	return 0
 }
 
