@@ -172,8 +172,8 @@ git_latest_reachable_tag() {
 }
 
 git_resolve_update_target_into() {
-	# Resolves the branch/tag name that should actually be checked out for
-	# an update, applying a release policy whenever the resolved branch is
+	# Resolves the branch, tag or commit that should actually be checked out
+	# for an update, applying a release policy whenever the resolved branch is
 	# the default branch: CI (e.g. renovate) commits land on the default
 	# branch between releases, so its literal tip is frequently not the
 	# commit anyone actually meant to update to. Restrict to the latest tag
@@ -188,16 +188,17 @@ git_resolve_update_target_into() {
 	# explicit literal tag name or commit hash bypasses this, and those
 	# naturally never equal DefaultBranch's name.
 	#
-	# Everything downstream (git_version_into, git checkout) already treats
-	# a tag name exactly like a branch name, so callers just use this
-	# function's output as "Branch" for the rest of their update flow --
-	# no other logic needs to change.
+	# Everything downstream (git_version_into, git_update_available, git
+	# checkout) treats a tag name or commit hash like a branch name, so
+	# callers just use this function's output as "Branch" for the rest of
+	# their update flow.
 	#
 	# If CurrentBranch (the branch actually checked out right now) equals
 	# the resolved default-branch target, and the latest reachable tag is
-	# an ancestor of (or equal to) current HEAD, this returns CurrentBranch
-	# unchanged instead of the tag -- i.e. "no update available" rather than
-	# incorrectly offering to move backward to an older tag. This check is
+	# an ancestor of (or equal to) current HEAD, this returns the latest tag
+	# when HEAD is that release, else HEAD's full commit hash -- i.e. "no
+	# update available" rather than incorrectly offering to move backward
+	# to an older tag, or forward past the latest tag. This check is
 	# skipped when switching branches (CurrentBranch != RequestedBranch):
 	# a different branch happening to descend from the default branch's
 	# latest tag must never block the switch itself.
@@ -266,14 +267,17 @@ git_update_available() {
 		# TargetRef can be a tag (e.g. the latest-release policy in
 		# git_resolve_update_target_into resolving to a tag name), a
 		# branch, or a commit (that policy's "no update" answer) -- tags
-		# aren't under refs/remotes/origin/, so try TargetRef as a tag
-		# first, then origin/TargetRef as a branch, then as a commit.
-		Remote=$(git -C "${GitPath}" rev-parse --quiet --verify "refs/tags/${TargetRef}" 2> /dev/null) || true
-		if [[ -z ${Remote} ]]; then
-			Remote=$(git -C "${GitPath}" rev-parse --quiet --verify "origin/${TargetRef}" 2> /dev/null) || true
+		# aren't under refs/remotes/origin/, so try a full commit hash as a
+		# commit, then TargetRef as a tag, then origin/TargetRef as a branch.
+		Remote=''
+		if [[ ${TargetRef} =~ ^[0-9a-f]{40}$ ]]; then
+			Remote=$(git -C "${GitPath}" rev-parse --quiet --verify "${TargetRef}^{commit}" 2> /dev/null) || true
 		fi
 		if [[ -z ${Remote} ]]; then
-			Remote=$(git -C "${GitPath}" rev-parse --quiet --verify "${TargetRef}^{commit}" 2> /dev/null) || true
+			Remote=$(git -C "${GitPath}" rev-parse --quiet --verify "refs/tags/${TargetRef}" 2> /dev/null) || true
+		fi
+		if [[ -z ${Remote} ]]; then
+			Remote=$(git -C "${GitPath}" rev-parse --quiet --verify "origin/${TargetRef}" 2> /dev/null) || true
 		fi
 		[[ ${Current} != "${Remote}" ]]
 		result=$?
