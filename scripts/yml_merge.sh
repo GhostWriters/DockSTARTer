@@ -22,6 +22,8 @@ commands_yml_merge() {
 	notice "Adding enabled app templates to merge '{{|File|}}docker-compose.yml{{[-]}}'. Please be patient, this can take a while."
 	local -a EnabledApps
 	run_script 'app_list_enabled_into_array' EnabledApps
+	# The image source each app is merged with, recorded once the merge succeeds.
+	local -A MergedSources=()
 	for APPNAME in "${EnabledApps[@]-}"; do
 		local -l appname=${APPNAME}
 		local AppName
@@ -29,16 +31,34 @@ commands_yml_merge() {
 		local APP_FOLDER
 		run_script 'app_instance_folder_into' APP_FOLDER "${appname}"
 		if [[ -d ${APP_FOLDER}/ ]]; then
+			if run_script 'app_is_deprecated' "${APPNAME}"; then
+				warn \
+					"'{{|App|}}${AppName}{{[-]}}' IS DEPRECATED!" \
+					"Please run '{{|UserCommand|}}${APPLICATION_COMMAND} --status-disable ${AppName}{{[-]}}' to disable it."
+			fi
+			# The image source picks each file's variant: <name>-<source>.yml.
+			local ImageSource
+			run_script 'app_image_source_into' ImageSource "${APPNAME}"
+			if [[ -n ${ImageSource} ]] && ! run_script 'app_has_image_source' "${appname}" "${ImageSource}"; then
+				error "'{{|Var|}}${APPNAME}__IMAGE_SOURCE{{[-]}}' is '${ImageSource}', but {{|App|}}${appname}{{[-]}} has no '${ImageSource}' image."
+				return 1
+			fi
+			local main_template
+			run_script 'app_variant_file_into' main_template "${appname}" "*.yml" "${ImageSource}"
+			if [[ -z ${main_template} ]]; then
+				error "The '${ImageSource}' image of {{|App|}}${appname}{{[-]}} has an empty main file."
+				return 1
+			fi
 			local main_yml
-			run_script 'app_instance_file_into' main_yml "${appname}" "*.yml"
+			run_script 'app_instance_file_into' main_yml "${appname}" "${main_template}"
 			if [[ -f ${main_yml} ]]; then
-				if run_script 'app_is_deprecated' "${APPNAME}"; then
-					warn \
-						"'{{|App|}}${AppName}{{[-]}}' IS DEPRECATED!" \
-						"Please run '{{|UserCommand|}}${APPLICATION_COMMAND} --status-disable ${AppName}{{[-]}}' to disable it."
+				local arch_template
+				if ! run_script 'app_variant_file_into' arch_template "${appname}" "*.${ARCH}.yml" "${ImageSource}" arch; then
+					error "The '${ImageSource}' image of {{|App|}}${appname}{{[-]}} isn't available on ${ARCH}."
+					return 1
 				fi
 				local arch_yml
-				run_script 'app_instance_file_into' arch_yml "${appname}" "*.${ARCH}.yml"
+				run_script 'app_instance_file_into' arch_yml "${appname}" "${arch_template}"
 				if [[ ! -f ${arch_yml} ]]; then
 					error "File '{{|File|}}${arch_yml}{{[-]}}' does not exist."
 					return 1
@@ -47,28 +67,10 @@ commands_yml_merge() {
 				local AppNetMode
 				run_script 'env_get_into' AppNetMode "${APPNAME}__NETWORK_MODE"
 				if [[ -z ${AppNetMode-} ]] || [[ ${AppNetMode} == "bridge" ]]; then
-					local hostname_yml
-					run_script 'app_instance_file_into' hostname_yml "${appname}" "*.hostname.yml"
-					if [[ -f ${hostname_yml} ]]; then
-						COMPOSE_FILE="${COMPOSE_FILE}:${hostname_yml}"
-					else
-						info "File '{{|File|}}${hostname_yml}{{[-]}}' does not exist."
-					fi
-					local ports_yml
-					run_script 'app_instance_file_into' ports_yml "${appname}" "*.ports.yml"
-					if [[ -f ${ports_yml} ]]; then
-						COMPOSE_FILE="${COMPOSE_FILE}:${ports_yml}"
-					else
-						info "File '{{|File|}}${ports_yml}{{[-]}}' does not exist."
-					fi
+					yml_merge_add_optional_file "${appname}" "*.hostname.yml" "${ImageSource}"
+					yml_merge_add_optional_file "${appname}" "*.ports.yml" "${ImageSource}"
 				elif [[ -n ${AppNetMode} ]]; then
-					local netmode_yml
-					run_script 'app_instance_file_into' netmode_yml "${appname}" "*.netmode.yml"
-					if [[ -f ${netmode_yml} ]]; then
-						COMPOSE_FILE="${COMPOSE_FILE}:${netmode_yml}"
-					else
-						info "File '{{|File|}}${netmode_yml}{{[-]}}' does not exist."
-					fi
+					yml_merge_add_optional_file "${appname}" "*.netmode.yml" "${ImageSource}"
 				fi
 				local MultipleStorage
 				run_script 'env_get_into' MultipleStorage DOCKER_MULTIPLE_STORAGE
@@ -86,28 +88,17 @@ commands_yml_merge() {
 						local StorageVolume
 						run_script 'env_get_into' StorageVolume "DOCKER_VOLUME_STORAGE${Number}"
 						if [[ -n ${StorageVolume-} ]]; then
-							local storage_yml
-							run_script 'app_instance_file_into' storage_yml "${appname}" "*.storage${Number}.yml"
-							if [[ -f ${storage_yml} ]]; then
-								COMPOSE_FILE="${COMPOSE_FILE}:${storage_yml}"
-							else
-								info "File '{{|File|}}${storage_yml}{{[-]}}' does not exist."
-							fi
+							yml_merge_add_optional_file "${appname}" "*.storage${Number}.yml" "${ImageSource}"
 						fi
 					fi
 				done
 				local AppDevices
 				run_script 'env_get_into' AppDevices "${APPNAME}__DEVICES"
 				if is_true "${AppDevices}"; then
-					local devices_yml
-					run_script 'app_instance_file_into' devices_yml "${appname}" "*.devices.yml"
-					if [[ -f ${devices_yml} ]]; then
-						COMPOSE_FILE="${COMPOSE_FILE}:${devices_yml}"
-					else
-						info "File '{{|File|}}${devices_yml}{{[-]}}' does not exist."
-					fi
+					yml_merge_add_optional_file "${appname}" "*.devices.yml" "${ImageSource}"
 				fi
 				COMPOSE_FILE="${COMPOSE_FILE}:${main_yml}"
+				MergedSources["${APPNAME}"]="${ImageSource}"
 				info "All configurations for '{{|App|}}${AppName}{{[-]}}' are included."
 			else
 				error "File '{{|File|}}${main_yml}{{[-]}}' does not exist."
@@ -149,8 +140,35 @@ commands_yml_merge() {
 	rm -f "${MKTEMP_COMPOSE_YML}"
 	info "Merging '{{|File|}}docker-compose.yml{{[-]}}' complete."
 	run_script 'unset_needs_yml_merge'
+
+	# Warns for each app whose image source changed since its last merge.
+	for APPNAME in "${EnabledApps[@]-}"; do
+		if [[ -n ${APPNAME} && -v MergedSources["${APPNAME}"] ]]; then
+			run_script 'app_image_source_note' "${APPNAME}" "${MergedSources["${APPNAME}"]}"
+		fi
+	done
 	return 0
 }
+
+# Adds appname's instance file for FilenameTemplate to COMPOSE_FILE when it exists,
+# or image source Source's variant of it; skips it when that image doesn't use it.
+yml_merge_add_optional_file() {
+	local -l appname=${1-}
+	local FilenameTemplate=${2-}
+	local Source=${3-}
+	run_script 'app_variant_file_into' FilenameTemplate "${appname}" "${FilenameTemplate}" "${Source}"
+	if [[ -z ${FilenameTemplate} ]]; then
+		return 0
+	fi
+	local InstanceFile
+	run_script 'app_instance_file_into' InstanceFile "${appname}" "${FilenameTemplate}"
+	if [[ -f ${InstanceFile} ]]; then
+		COMPOSE_FILE="${COMPOSE_FILE}:${InstanceFile}"
+	else
+		info "File '{{|File|}}${InstanceFile}{{[-]}}' does not exist."
+	fi
+}
+
 test_yml_merge() {
 	run_script 'appvars_create' WATCHTOWER
 	cat "${COMPOSE_ENV}"
