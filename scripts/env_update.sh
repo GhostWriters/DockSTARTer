@@ -2,6 +2,10 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
+declare -a _dependencies_list=(
+	sed
+)
+
 env_update() {
 	#if ! run_script 'needs_env_update'; then
 	#    # Env files have already been updated, nothing to do
