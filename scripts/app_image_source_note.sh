@@ -9,9 +9,9 @@ app_image_source_note() {
 	#
 	# Records that APPNAME is merged with image source Source, and warns when that
 	# differs from its last merge and its config folder holds files: each image may
-	# keep the app's settings in a different place. It never changes the folder. The
-	# first merge only records the source. VarFile (the global .env file if not
-	# given) expands the app's .folders entries.
+	# keep the app's settings in a different place. It never changes the folder. With
+	# no record yet, the last merge counts as the default image. VarFile (the global
+	# .env file if not given) expands the app's .folders entries.
 	local -u APPNAME=${1-}
 	local -l appname=${APPNAME}
 	local Source=${2-}
@@ -19,13 +19,15 @@ app_image_source_note() {
 
 	local InstanceFolder
 	run_script 'app_instance_folder_into' InstanceFolder "${appname}"
-	local Marker="${InstanceFolder}/.image_source"
+	# No record means the default image, the only one before image sources.
+	local Marker="${InstanceFolder}/.image_source" Previous=""
 	if [[ -f ${Marker} ]]; then
-		local Previous
 		Previous="$(< "${Marker}")"
 		if [[ ${Previous} == "${Source}" ]]; then
 			return 0
 		fi
+	fi
+	if [[ ${Previous} != "${Source}" ]]; then
 		local Folder
 		if _app_image_source_used_config_folder_ Folder "${appname}" "${VarFile}"; then
 			local AppName Where="its config folder"
@@ -121,11 +123,12 @@ test_app_image_source_note() {
 		"Switch, empty config folder" "hotio" "none"
 		"Switch, config folder holds files" "" "now runs its default image instead of the 'hotio' image"
 		"Same source again" "" "none"
+		"No record, config folder holds files" "hotio" "now runs the 'hotio' image instead of its default image"
 	)
 	if [[ ${EUID} -ne 0 ]]; then
 		# Root can search any folder.
 		Test+=(
-			"Switch, parent folder can't be searched" "hotio" "now runs the 'hotio' image instead of its default image"
+			"Switch, parent folder can't be searched" "" "now runs its default image instead of the 'hotio' image"
 		)
 	fi
 	local -i result=0
@@ -134,6 +137,7 @@ test_app_image_source_note() {
 			case ${Test[i]} in
 				"Switch, empty config folder") mkdir -p "${AppData}/${TestApp}" ;;
 				"Switch, config folder holds files") printf 'x\n' > "${AppData}/${TestApp}/settings.conf" ;;
+				"No record, config folder holds files") rm -f "${INSTANCES_FOLDER}/${TestApp}/.image_source" ;;
 				"Switch, parent folder can't be searched") chmod 000 "${AppData}" ;;
 			esac
 			local Output Result="none"
