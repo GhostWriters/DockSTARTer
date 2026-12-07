@@ -11,8 +11,6 @@ env_get() {
 }
 
 test_env_get() {
-	# Return a "pass" for now.
-	# There is an error to be fixed in "Var_15=  Va# lue# Not a Comment"
 	local ForcePass='' # Force the tests to pass even on failure if set to a non-empty value
 	local -i result=0
 	local -a Test=(
@@ -32,6 +30,12 @@ test_env_get() {
 		Var_14 "Var_14=  'Va#lue' # Comment" "Va#lue"
 		Var_15 "Var_15=  Va# lue# Not a Comment" "Va# lue# Not a Comment"
 		Var_16 "Var_16=  Va# lue # Comment" "Va# lue"
+		Var_17 "Var_17='hotio'   # It's a comment" hotio
+		Var_18 "Var_18=''   # Blank uses the template's default image" ""
+		Var_19 'Var_19="Va\"lue" # A "quoted" comment' 'Va\"lue'
+		Var_20 "Var_20='It\\'s' # A comment" "It\\'s"
+		Var_21 "Var_21='Value" "'Value"
+		Var_22 "Var_22=Va  lue" "Va  lue"
 	)
 	VarFile=$(mktemp -t "${APPLICATION_NAME}.${FUNCNAME[0]}.VarFile.XXXXXXXXXX") ||
 		fatal \
