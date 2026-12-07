@@ -63,15 +63,45 @@ env_format_lines() {
 			FormattedEnvLines+=("###${trimmed:+ ${trimmed}}")
 		done
 
-		# When the app's template and this file's template last changed. The
-		# template's var file is the default file's name with the instance
+		# The template's var file is the default file's name with the instance
 		# name put back to the base app's (".env.app.radarr__4k" is from
 		# ".env.app.radarr").
-		if [[ ${AppIsUserDefined} != Y && -n ${DefaultEnvFile} ]]; then
-			local BaseAppName VarFile
+		local VarFile=''
+		if [[ -n ${DefaultEnvFile} ]]; then
+			local BaseAppName
 			run_script 'appname_to_baseappname_into' BaseAppName "${APPNAME}"
 			VarFile="${DefaultEnvFile##*/}"
 			VarFile="${VarFile/"${APPNAME,,}"/"${BaseAppName,,}"}"
+		fi
+
+		# The image each image source runs, and which one is picked: from the
+		# lines being formatted (unsaved .env edits) when they hold the
+		# variable, else the saved .env. A per-service file (".env.app.*___postgres")
+		# shows only its own service.
+		if [[ ${AppIsUserDefined} != Y ]]; then
+			local SourceFile="${COMPOSE_ENV}" CurrentLine
+			for CurrentLine in "${CurrentEnvLines[@]-}"; do
+				if [[ ${CurrentLine} =~ ^[[:space:]]*${APPNAME}__IMAGE_SOURCE[[:space:]]*= ]]; then
+					SourceFile="${CurrentEnvFile}"
+					break
+				fi
+			done
+			local ImageSource ImageService=''
+			run_script 'app_image_source_into' ImageSource "${APPNAME}" "${SourceFile}"
+			if [[ ${VarFile} == *___?* ]]; then
+				ImageService="${APPNAME,,}-${VarFile#*___}"
+				ImageService="${ImageService,,}"
+			fi
+			local -a ImageLines=()
+			run_script 'app_image_header_lines_into_array' ImageLines "${APPNAME}" "${ImageSource}" "${ImageService}"
+			if [[ ${#ImageLines[@]} -gt 0 ]]; then
+				FormattedEnvLines+=("${ImageLines[@]}")
+				FormattedEnvLines+=("###")
+			fi
+		fi
+
+		# When the app's template and this file's template last changed.
+		if [[ ${AppIsUserDefined} != Y && -n ${DefaultEnvFile} ]]; then
 			local -a TimestampLines=()
 			run_script 'app_template_timestamp_lines_into_array' TimestampLines "${APPNAME}" "${VarFile}"
 			if [[ -n ${TimestampLines[*]-} ]]; then
