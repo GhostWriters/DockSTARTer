@@ -37,19 +37,27 @@ env_get_into() {
 }
 
 # Sets OutVar to the value in a .env line's literal (everything after its
-# first =) as Compose reads it: a quoted value up to the first matching quote
-# not preceded by a backslash, or an unquoted one up to " #", trimmed. Mirrors
+# first =), ending where Compose ends it: a quoted value at its first matching
+# quote that a backslash doesn't escape (a backslash escapes the character
+# after it, so "\\" is one escaped backslash), or an unquoted one at " #",
+# with trailing whitespace trimmed. Backslashes are kept as written. Mirrors
 # DockSTARTer2's ParseValue (internal/appenv/get.go).
 _egi_parse_value_() {
 	local -n _egipv_out_="${1}"
 	local _egipv_Value_=${2-}
-	_egipv_Value_="${_egipv_Value_#"${_egipv_Value_%%[![:blank:]]*}"}"
+	_egipv_Value_="${_egipv_Value_#"${_egipv_Value_%%[![:space:]]*}"}"
 
 	local _egipv_Quote_="${_egipv_Value_:0:1}"
 	if [[ ${#_egipv_Value_} -ge 2 && (${_egipv_Quote_} == "'" || ${_egipv_Quote_} == '"') ]]; then
 		local -i _egipv_i_
+		local _egipv_Char_ _egipv_Escaped_=''
 		for ((_egipv_i_ = 1; _egipv_i_ < ${#_egipv_Value_}; _egipv_i_++)); do
-			if [[ ${_egipv_Value_:_egipv_i_:1} == "${_egipv_Quote_}" && ${_egipv_Value_:_egipv_i_-1:1} != $'\\' ]]; then
+			_egipv_Char_="${_egipv_Value_:_egipv_i_:1}"
+			if [[ -n ${_egipv_Escaped_} ]]; then
+				_egipv_Escaped_=''
+			elif [[ ${_egipv_Char_} == $'\\' ]]; then
+				_egipv_Escaped_='Y'
+			elif [[ ${_egipv_Char_} == "${_egipv_Quote_}" ]]; then
 				_egipv_out_="${_egipv_Value_:1:_egipv_i_-1}"
 				return
 			fi
@@ -59,7 +67,7 @@ _egi_parse_value_() {
 	if [[ ${_egipv_Value_} == *" #"* ]]; then
 		_egipv_Value_="${_egipv_Value_%%" #"*}"
 	fi
-	_egipv_out_="${_egipv_Value_%"${_egipv_Value_##*[![:blank:]]}"}"
+	_egipv_out_="${_egipv_Value_%"${_egipv_Value_##*[![:space:]]}"}"
 }
 
 test_env_get_into() {
@@ -88,6 +96,9 @@ test_env_get_into() {
 		Var_20 "Var_20='It\\'s' # A comment" "It\\'s"
 		Var_21 "Var_21='Value" "'Value"
 		Var_22 "Var_22=Va  lue" "Va  lue"
+		Var_23 "Var_23='C:\\\\' # It's a comment" $'C:\\\\'
+		Var_24 "Var_24='a\\\\\\'b' # It's a comment" "a\\\\\\'b"
+		Var_25 $'Var_25=Value\r' Value
 	)
 	VarFile=$(mktemp -t "${APPLICATION_NAME}.${FUNCNAME[0]}.VarFile.XXXXXXXXXX") ||
 		fatal \

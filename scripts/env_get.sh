@@ -36,6 +36,9 @@ test_env_get() {
 		Var_20 "Var_20='It\\'s' # A comment" "It\\'s"
 		Var_21 "Var_21='Value" "'Value"
 		Var_22 "Var_22=Va  lue" "Va  lue"
+		Var_23 "Var_23='C:\\\\' # It's a comment" $'C:\\\\'
+		Var_24 "Var_24='a\\\\\\'b' # It's a comment" "a\\\\\\'b"
+		Var_25 $'Var_25=Value\r' Value
 	)
 	VarFile=$(mktemp -t "${APPLICATION_NAME}.${FUNCNAME[0]}.VarFile.XXXXXXXXXX") ||
 		fatal \
