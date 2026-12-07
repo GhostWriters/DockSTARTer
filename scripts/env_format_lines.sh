@@ -32,8 +32,9 @@ env_format_lines() {
 	# .env.app.*, not gated on a multi-service app having more than one), so
 	# it's always clear which file this is even when read outside DS
 	# (a direct edit, or a backed-up copy found later).
+	# env_update inserts a "Last written:" line after it when it writes the file.
 	if [[ -n ${FileLabel} ]]; then
-		FormattedEnvLines+=("### ${FileLabel}")
+		FormattedEnvLines+=("### File:         ${FileLabel}")
 		FormattedEnvLines+=("")
 	fi
 	if [[ -n ${APPNAME-} ]]; then
@@ -61,6 +62,23 @@ env_format_lines() {
 			local trimmed="${line%"${line##*[![:space:]]}"}"
 			FormattedEnvLines+=("###${trimmed:+ ${trimmed}}")
 		done
+
+		# When the app's template and this file's template last changed. The
+		# template's var file is the default file's name with the instance
+		# name put back to the base app's (".env.app.radarr__4k" is from
+		# ".env.app.radarr").
+		if [[ ${AppIsUserDefined} != Y && -n ${DefaultEnvFile} ]]; then
+			local BaseAppName VarFile
+			run_script 'appname_to_baseappname_into' BaseAppName "${APPNAME}"
+			VarFile="${DefaultEnvFile##*/}"
+			VarFile="${VarFile/"${APPNAME,,}"/"${BaseAppName,,}"}"
+			local -a TimestampLines=()
+			run_script 'app_template_timestamp_lines_into_array' TimestampLines "${APPNAME}" "${VarFile}"
+			if [[ -n ${TimestampLines[*]-} ]]; then
+				FormattedEnvLines+=("${TimestampLines[@]}")
+				FormattedEnvLines+=("###")
+			fi
+		fi
 	fi
 	if [[ -n ${DefaultEnvFile} && -f ${DefaultEnvFile} ]]; then
 		# Default file is specified and exists, add the contents verbatim
