@@ -191,8 +191,8 @@ test_env_format_lines() {
 	printf '[%s]\n' "${Result[@]}" | while IFS= read -r line; do notice "${line}"; done
 
 	local -i result=0
-	if [[ ${Result[0]} != "### .env.app.watchtower-database" ]]; then
-		error "Expected first line to be the FileLabel, got [${Result[0]}]"
+	if [[ ${Result[0]} != "### File:         .env.app.watchtower-database" ]]; then
+		error "Expected first line to be the File line, got [${Result[0]}]"
 		result=1
 	fi
 	if [[ ${Result[1]-UNSET} != "" ]]; then
@@ -208,8 +208,8 @@ test_env_format_lines() {
 	local -a GlobalResult
 	readarray -t GlobalResult < <(run_script 'env_format_lines' "${CurrentEnvFile}" "${DefaultEnvFile}" "" "/home/user/.config/compose/.env")
 	printf '[%s]\n' "${GlobalResult[@]}" | while IFS= read -r line; do notice "${line}"; done
-	if [[ ${GlobalResult[0]} != "### /home/user/.config/compose/.env" ]]; then
-		error "Expected first line to be the FileLabel even with no APPNAME, got [${GlobalResult[0]}]"
+	if [[ ${GlobalResult[0]} != "### File:         /home/user/.config/compose/.env" ]]; then
+		error "Expected first line to be the File line even with no APPNAME, got [${GlobalResult[0]}]"
 		result=1
 	fi
 	if [[ ${GlobalResult[1]-UNSET} != "" ]]; then
