@@ -32,8 +32,9 @@ env_format_lines() {
 	# .env.app.*, not gated on a multi-service app having more than one), so
 	# it's always clear which file this is even when read outside DS
 	# (a direct edit, or a backed-up copy found later).
+	# env_update inserts a "Last written:" line after it when it writes the file.
 	if [[ -n ${FileLabel} ]]; then
-		FormattedEnvLines+=("### ${FileLabel}")
+		FormattedEnvLines+=("### File:         ${FileLabel}")
 		FormattedEnvLines+=("")
 	fi
 	if [[ -n ${APPNAME-} ]]; then
@@ -61,6 +62,23 @@ env_format_lines() {
 			local trimmed="${line%"${line##*[![:space:]]}"}"
 			FormattedEnvLines+=("###${trimmed:+ ${trimmed}}")
 		done
+
+		# When the app's template and this file's template last changed. The
+		# template's var file is the default file's name with the instance
+		# name put back to the base app's (".env.app.radarr__4k" is from
+		# ".env.app.radarr").
+		if [[ ${AppIsUserDefined} != Y && -n ${DefaultEnvFile} ]]; then
+			local BaseAppName VarFile
+			run_script 'appname_to_baseappname_into' BaseAppName "${APPNAME}"
+			VarFile="${DefaultEnvFile##*/}"
+			VarFile="${VarFile/"${APPNAME,,}"/"${BaseAppName,,}"}"
+			local -a TimestampLines=()
+			run_script 'app_template_timestamp_lines_into_array' TimestampLines "${APPNAME}" "${VarFile}"
+			if [[ -n ${TimestampLines[*]-} ]]; then
+				FormattedEnvLines+=("${TimestampLines[@]}")
+				FormattedEnvLines+=("###")
+			fi
+		fi
 	fi
 	if [[ -n ${DefaultEnvFile} && -f ${DefaultEnvFile} ]]; then
 		# Default file is specified and exists, add the contents verbatim
@@ -173,8 +191,8 @@ test_env_format_lines() {
 	printf '[%s]\n' "${Result[@]}" | while IFS= read -r line; do notice "${line}"; done
 
 	local -i result=0
-	if [[ ${Result[0]} != "### .env.app.watchtower-database" ]]; then
-		error "Expected first line to be the FileLabel, got [${Result[0]}]"
+	if [[ ${Result[0]} != "### File:         .env.app.watchtower-database" ]]; then
+		error "Expected first line to be the File line, got [${Result[0]}]"
 		result=1
 	fi
 	if [[ ${Result[1]-UNSET} != "" ]]; then
@@ -190,8 +208,8 @@ test_env_format_lines() {
 	local -a GlobalResult
 	readarray -t GlobalResult < <(run_script 'env_format_lines' "${CurrentEnvFile}" "${DefaultEnvFile}" "" "/home/user/.config/compose/.env")
 	printf '[%s]\n' "${GlobalResult[@]}" | while IFS= read -r line; do notice "${line}"; done
-	if [[ ${GlobalResult[0]} != "### /home/user/.config/compose/.env" ]]; then
-		error "Expected first line to be the FileLabel even with no APPNAME, got [${GlobalResult[0]}]"
+	if [[ ${GlobalResult[0]} != "### File:         /home/user/.config/compose/.env" ]]; then
+		error "Expected first line to be the File line even with no APPNAME, got [${GlobalResult[0]}]"
 		result=1
 	fi
 	if [[ ${GlobalResult[1]-UNSET} != "" ]]; then

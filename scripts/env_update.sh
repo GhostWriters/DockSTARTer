@@ -2,6 +2,10 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
+declare -a _dependencies_list=(
+	sed
+)
+
 env_update() {
 	#if ! run_script 'needs_env_update'; then
 	#    # Env files have already been updated, nothing to do
@@ -85,11 +89,7 @@ env_update() {
 		printf '%s\n' "${UPDATED_ENV_LINES[@]}" > "${MKTEMP_ENV_UPDATED}" ||
 			fatal \
 				"Failed to write temporary '{{|File|}}.env{{[-]}}' update file."
-		if [[ ! -f ${COMPOSE_ENV} ]] || ! cmp -s "${MKTEMP_ENV_UPDATED}" "${COMPOSE_ENV}" 2> /dev/null; then
-			RunAndLog "" "cp:notice" \
-				fatal "Failed to copy file." \
-				cp -f "${MKTEMP_ENV_UPDATED}" "${COMPOSE_ENV}"
-		fi
+		_env_update_write_ "${MKTEMP_ENV_UPDATED}" "${COMPOSE_ENV}"
 		RunAndLog "" "rm:notice" \
 			warn "Failed to remove temporary {{|File|}}.env{{[-]}} update file." \
 			rm -f "${MKTEMP_ENV_UPDATED}"
@@ -140,11 +140,7 @@ env_update() {
 				printf '%s\n' "${UPDATED_APP_ENV_LINES[@]}" > "${MKTEMP_APP_ENV_UPDATED}" ||
 					fatal \
 						"Failed to write temporary '{{|File|}}.env.app.${QualifiedAppName}{{[-]}}' update file."
-				if [[ ! -f ${APP_ENV_FILE} ]] || ! cmp -s "${MKTEMP_APP_ENV_UPDATED}" "${APP_ENV_FILE}" 2> /dev/null; then
-					RunAndLog "" "cp:notice" \
-						fatal "Failed to copy file." \
-						cp -f "${MKTEMP_APP_ENV_UPDATED}" "${APP_ENV_FILE}"
-				fi
+				_env_update_write_ "${MKTEMP_APP_ENV_UPDATED}" "${APP_ENV_FILE}"
 				RunAndLog "" "rm:notice" \
 					warn "Failed to remove temporary '{{|File|}}.env.app.${QualifiedAppName}{{[-]}}' update file." \
 					rm -f "${MKTEMP_APP_ENV_UPDATED}"
@@ -157,6 +153,26 @@ env_update() {
 	#run_script 'env_sanitize'
 	run_script 'unset_needs_env_update'
 	info "Environment variable files update complete."
+}
+
+# Copies the formatted file NewFile over File when they differ, ignoring the
+# "Last written:" line after File's "File:" line. The copy gets a new
+# "Last written:" line, and File's modification time is set to match it.
+_env_update_write_() {
+	local NewFile=${1-}
+	local File=${2-}
+	if [[ -f ${File} ]] && ${SED} -E '2{/^### Last written: +[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/d}' "${File}" 2> /dev/null | cmp -s "${NewFile}" -; then
+		return
+	fi
+	local WriteTime
+	WriteTime="$(date '+%Y-%m-%d %H:%M:%S')"
+	if [[ $(head -n 1 "${NewFile}") == "### File:"* ]]; then
+		${SED} -i "1a ### Last written: ${WriteTime}" "${NewFile}"
+	fi
+	RunAndLog "" "cp:notice" \
+		fatal "Failed to copy file." \
+		cp -f "${NewFile}" "${File}"
+	touch -d "${WriteTime}" "${File}" 2> /dev/null || true
 }
 
 test_env_update() {
