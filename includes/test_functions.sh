@@ -121,3 +121,28 @@ run_unit_tests_pipe() {
 	fi
 	return ${result}
 }
+
+# Creates a scratch app template named AppName in the templates folder, with image
+# source variant files for the image source tests: hotio replaces the main, x86_64
+# and hostname files, skips the devices file, and has no aarch64 or armv7l image.
+image_variant_test_template_create() {
+	local -l AppName=${1-}
+	local Folder="${TEMPLATES_FOLDER}/${AppName}"
+	mkdir -p "${Folder}"
+	local Name
+	for Name in "" "-hotio" ".x86_64" ".x86_64-hotio" ".aarch64" ".armv7l" ".ports" ".devices" ".hostname" ".hostname-hotio"; do
+		printf 'services: {}\n' > "${Folder}/${AppName}${Name}.yml"
+	done
+	for Name in ".armv7l-hotio" ".devices-hotio"; do
+		: > "${Folder}/${AppName}${Name}.yml"
+	done
+	for Name in "-database" "___postgres"; do
+		: > "${Folder}/.env.app.${AppName}${Name}"
+	done
+}
+
+# Removes the scratch app template image_variant_test_template_create made.
+image_variant_test_template_remove() {
+	local -l AppName=${1-}
+	rm -rf "${TEMPLATES_FOLDER:?}/${AppName:?}"
+}
