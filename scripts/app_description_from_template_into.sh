@@ -41,14 +41,14 @@ test_app_description_from_template_into() {
 	run_script 'appvars_create' WATCHTOWER NZBGET
 	local -a Test=(
 		WATCHTOWER "Automatically update running Docker containers"
-		SAMBA "(DEPRECATED) No replacement"
+		SAMBA "Secure, stable and fast file and print services for all clients using the SMB/CIFS protocol"
 		RADARR "Automatically download movies via Usenet and BitTorrent"
 		nzbget "Efficient usenet downloader"
 		NZBGet "Efficient usenet downloader"
 		NZBGET "Efficient usenet downloader"
 		NONEXISTENTAPP "Nonexistentapp is a user defined application"
 		WATCHTOWER__INSTANCE "Automatically update running Docker containers"
-		SAMBA__INSTANCE "(DEPRECATED) No replacement"
+		SAMBA__INSTANCE "Secure, stable and fast file and print services for all clients using the SMB/CIFS protocol"
 		RADARR__INSTANCE "Automatically download movies via Usenet and BitTorrent"
 		NZBGET__INSTANCE "Efficient usenet downloader"
 		NONEXISTENTAPP__INSTANCE "Nonexistentapp__Instance is a user defined application"
