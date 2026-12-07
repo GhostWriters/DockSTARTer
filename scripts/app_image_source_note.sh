@@ -78,8 +78,19 @@ _app_image_source_used_config_folder_() {
 		fi
 		local _aisucf_Folder_
 		_aisucf_Folder_="$(run_script 'expand_vars_using_varfile' "${_aisucf_Line_}" "" "${_aisucf_VarFile_}")"
-		if [[ -z ${_aisucf_Folder_} || ! -e ${_aisucf_Folder_} ]]; then
+		if [[ -z ${_aisucf_Folder_} ]]; then
 			continue
+		fi
+		if [[ ! -e ${_aisucf_Folder_} ]]; then
+			# Missing, unless its nearest existing parent can't be searched, which
+			# hides whether it exists.
+			local _aisucf_Parent_="${_aisucf_Folder_%/*}"
+			while [[ -n ${_aisucf_Parent_} && ! -e ${_aisucf_Parent_} ]]; do
+				_aisucf_Parent_="${_aisucf_Parent_%/*}"
+			done
+			if [[ -z ${_aisucf_Parent_} || -x ${_aisucf_Parent_} ]]; then
+				continue
+			fi
 		fi
 		if [[ ! -r ${_aisucf_Folder_} || ! -x ${_aisucf_Folder_} ]] || (
 			shopt -s nullglob dotglob
@@ -111,17 +122,27 @@ test_app_image_source_note() {
 		"Switch, config folder holds files" "" "now runs its default image instead of the 'hotio' image"
 		"Same source again" "" "none"
 	)
+	if [[ ${EUID} -ne 0 ]]; then
+		# Root can search any folder.
+		Test+=(
+			"Switch, parent folder can't be searched" "hotio" "now runs the 'hotio' image instead of its default image"
+		)
+	fi
 	local -i result=0
 	run_unit_tests_pipe "App" "App" "${ForcePass}" < <(
 		for ((i = 0; i < ${#Test[@]}; i += 3)); do
 			case ${Test[i]} in
 				"Switch, empty config folder") mkdir -p "${AppData}/${TestApp}" ;;
 				"Switch, config folder holds files") printf 'x\n' > "${AppData}/${TestApp}/settings.conf" ;;
+				"Switch, parent folder can't be searched") chmod 000 "${AppData}" ;;
 			esac
 			local Output Result="none"
 			Output="$(run_script 'app_image_source_note' "${TestApp}" "${Test[i + 1]}" "${VarFile}" 2>&1)"
-			if [[ ${Output} =~ (now runs [^.]*)\. ]]; then
+			# The switch, shown when the warning also gives both pieces of advice.
+			if [[ ${Output} =~ (now runs [^.]*)\. && ${Output} == *"so they may not carry over."* && ${Output} == *"Back up that folder before using the app"* ]]; then
 				Result="${BASH_REMATCH[1]}"
+			elif [[ ${Output} == *"now runs"* ]]; then
+				Result="incomplete warning"
 			fi
 			printf '%s\n' \
 				"${Test[i]} [${Test[i + 1]}]" \
@@ -129,6 +150,7 @@ test_app_image_source_note() {
 				"${Result}"
 		done
 	) || result=$?
+	chmod 700 "${AppData}"
 	image_variant_test_template_remove "${TestApp}"
 	rm -rf "${INSTANCES_FOLDER:?}/${TestApp}" "${INSTANCES_FOLDER:?}/${TEMPLATES_FOLDER_NAME}/${TestApp}" "${AppData:?}"
 	rm -f "${VarFile}"
