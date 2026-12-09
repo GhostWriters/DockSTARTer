@@ -128,6 +128,10 @@ config_theme() {
 	for VarName in "${VarList[@]-}"; do
 		DC["${VarName}"]="$(get_toml_val_string "${ThemeFile}" "colors.${VarName}")"
 	done
+	# Defaults for styles a theme may not define
+	if [[ ! -v DC["ListAppUserTemplate"] ]]; then
+		DC["ListAppUserTemplate"]="${sem_p}ListApp:::U${sem_s}"
+	fi
 	local StyleName
 	for StyleName in "${!DC[@]}"; do
 		resolve_styles_into DC["${StyleName}"] DC "${DC["${StyleName}"]}" "${sem_p}" "${sem_s}" "${dir_p}" "${dir_s}"
