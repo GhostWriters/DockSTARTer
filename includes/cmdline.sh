@@ -798,9 +798,9 @@ run_command() {
 			local UpperCase="${MenuCommandUpperCase["${MenuCommand}"]-}"
 
 			check_display_engine
-			# A fresh install has no .env yet; create it before any menu reads it
+			# A fresh install has no .env yet; create it, as -e does, before any menu reads it
 			if [[ ! -f ${COMPOSE_ENV} ]]; then
-				run_script 'env_create'
+				run_script 'appvars_create_all'
 			fi
 
 			if [[ ${#ParamsArray[@]} -gt 1 ]]; then
@@ -875,9 +875,9 @@ run_command() {
 			fi
 			if [[ ${RequireDialog-} ]]; then
 				check_display_engine
-				# A fresh install has no .env yet; create it before any menu reads it
+				# A fresh install has no .env yet; create it, as -e does, before any menu reads it
 				if [[ ! -f ${COMPOSE_ENV} ]]; then
-					run_script 'env_create'
+					run_script 'appvars_create_all'
 				fi
 				declare -gx PROMPT="GUI"
 				run_script "${Script}" "${ParamsArray[@]-}" || result=$?
