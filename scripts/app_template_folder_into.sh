@@ -20,6 +20,11 @@ app_template_folder_into() {
 	local -l _atfo_baseapp_
 	run_script 'appname_to_baseappname_into' _atfo_baseapp_ "${_atfo_appname_}"
 
+	if [[ -z ${_atfo_baseapp_} ]]; then
+		# No app: the bare repo folder, and nothing to cache (an empty key is a bad subscript)
+		_atfo_out_="${TEMPLATES_FOLDER}/"
+		return
+	fi
 	if [[ -n ${APP_TEMPLATE_FOLDER_CACHE["${_atfo_baseapp_}"]-} ]]; then
 		_atfo_out_="${APP_TEMPLATE_FOLDER_CACHE["${_atfo_baseapp_}"]}"
 		return
@@ -66,6 +71,7 @@ test_app_template_folder_into() {
 		ZZHIDDENTEMPLATE "REPO/zzhiddentemplate"
 		DRAFT "USER/draft"
 		NONEXISTENTAPP "REPO/nonexistentapp"
+		"" "REPO/"
 	)
 	run_unit_tests_pipe "App" "App" "${ForcePass}" < <(
 		for ((i = 0; i < ${#Test[@]}; i += 2)); do
