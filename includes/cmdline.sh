@@ -176,6 +176,23 @@ parse_arguments() {
 					break
 					;;
 
+				# --command param [param]
+				--app-template-extract) ;&
+				--app-template-new)
+					if [[ ${OPTIND} -gt $# || ${!OPTIND} == "-"* ]]; then
+						cmdline_error 							"${OPTION}" 							"Command %c requires an app name." 							"${ParsedArgs[@]}" "${CurrentFlags[@]}" "${CurrentCommand[@]}" "${OPTION}"
+						exit 1
+					fi
+					CurrentCommand+=("${OPTION}" "${!OPTIND}")
+					OPTIND+=1
+					# Optional destination
+					if [[ ${OPTIND} -le $# && ${!OPTIND} != "-"* ]]; then
+						CurrentCommand+=("${!OPTIND}")
+						OPTIND+=1
+					fi
+					break
+					;;
+
 				# --command param [param] [param]
 				--theme-extract)
 					CurrentCommand+=("${OPTION}")
@@ -614,6 +631,8 @@ run_command() {
 		["--theme-no-borders"]="Turned off borders"
 		["--theme-list"]="List Themes"
 		["--theme-table"]="List Themes"
+		["--app-template-extract"]="Extract App Template"
+		["--app-template-new"]="New App Template"
 		["--theme-extract"]="Extract Theme"
 		["--theme-extract-all"]="Extract All Themes"
 	)
@@ -935,6 +954,14 @@ run_command() {
 			else
 				run_script 'config_theme' "${ThemeName}" || result=$?
 			fi
+			;;
+
+		--app-template-extract)
+			run_script 'app_template_extract' "${ParamsArray[@]-}" || result=$?
+			;;
+
+		--app-template-new)
+			run_script 'app_template_new' "${ParamsArray[@]-}" || result=$?
 			;;
 
 		--theme-extract)

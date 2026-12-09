@@ -121,6 +121,7 @@ commands_update_templates() {
 	local UpdatedVersion
 	templates_version_into UpdatedVersion
 	notice "Updated ${TargetName} to '{{|Version|}}${UpdatedVersion}{{[-]}}'"
+	run_script 'app_template_reference_sync'
 
 	# Resync per-app env files against the (possibly changed) templates.
 	# needs_env_update's template-dependency check makes this a no-op for
