@@ -28,10 +28,17 @@ env_backup() {
 		return
 	fi
 
-	local DOCKER_VOLUME_CONFIG
+	local DOCKER_VOLUME_CONFIG=''
 	# Update CONFIG_FOLDER and LITERAL_CONFIG_FOLDER based on DOCKER_CONFIG_FOLDER
-	local DOCKER_CONFIG_FOLDER
-	run_script 'env_get_into' DOCKER_CONFIG_FOLDER DOCKER_CONFIG_FOLDER
+	local DOCKER_CONFIG_FOLDER=''
+	# Before .env exists (a fresh install), the defaults are used
+	local HasEnv=''
+	if [[ -f ${COMPOSE_ENV} ]]; then
+		HasEnv=1
+	fi
+	if [[ -n ${HasEnv} ]]; then
+		run_script 'env_get_into' DOCKER_CONFIG_FOLDER DOCKER_CONFIG_FOLDER
+	fi
 	if [[ -z ${DOCKER_CONFIG_FOLDER-} ]]; then
 		run_script 'var_default_value_into' DOCKER_CONFIG_FOLDER DOCKER_CONFIG_FOLDER
 	fi
@@ -41,9 +48,11 @@ env_backup() {
 		HOME="${HOME}" XDG_CONFIG_HOME="${XDG_CONFIG_HOME}" \
 			eval echo "${LITERAL_CONFIG_FOLDER}"
 	)"
-	run_script 'env_get_into' DOCKER_VOLUME_CONFIG DOCKER_VOLUME_CONFIG
-	if [[ -z ${DOCKER_VOLUME_CONFIG-} ]]; then
-		run_script 'env_get_into' DOCKER_VOLUME_CONFIG DOCKERCONFDIR
+	if [[ -n ${HasEnv} ]]; then
+		run_script 'env_get_into' DOCKER_VOLUME_CONFIG DOCKER_VOLUME_CONFIG
+		if [[ -z ${DOCKER_VOLUME_CONFIG-} ]]; then
+			run_script 'env_get_into' DOCKER_VOLUME_CONFIG DOCKERCONFDIR
+		fi
 	fi
 	if [[ -z ${DOCKER_VOLUME_CONFIG-} ]]; then
 		run_script 'var_default_value_into' DOCKER_VOLUME_CONFIG DOCKER_VOLUME_CONFIG
