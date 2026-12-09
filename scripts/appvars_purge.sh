@@ -14,6 +14,8 @@ appvars_purge() {
 	for appname in "${applist[@]}"; do
 		local AppName
 		run_script 'app_nicename_into' AppName "${appname}"
+		local StyledAppName
+		run_script 'app_styled_name_into' StyledAppName "${appname}" "${AppName}"
 
 		local -a CurrentGlobalVars DefaultGlobalVars GlobalVarsToRemove GlobalLinesToRemove
 		local GlobalVarsRegex
@@ -84,7 +86,7 @@ appvars_purge() {
 		done
 
 		if [[ -z ${GlobalVarsToRemove[*]-} && -z ${AppFileQualifiedNames[*]-} ]]; then
-			local WarningText="'{{|Highlight|}}{{|App|}}${AppName}{{[-]}}{{[-]}}' has no variables to remove."
+			local WarningText="'{{|Highlight|}}${StyledAppName}{{[-]}}' has no variables to remove."
 			if use_tui_box; then
 				tui_warning "${Title}" "${WarningText}"
 				warn "${WarningText}" &> /dev/null
@@ -96,7 +98,7 @@ appvars_purge() {
 
 		local Indent='   '
 		local Question
-		Question="Would you like to purge these settings for '{{|Highlight|}}{{|App|}}${AppName}{{[-]}}{{[-]}}'?\n"
+		Question="Would you like to purge these settings for '{{|Highlight|}}${StyledAppName}{{[-]}}'?\n"
 		if [[ -n ${GlobalLinesToRemove[*]-} ]]; then
 			Question+="${Indent}{{|Highlight|}}{{|Folder|}}${COMPOSE_ENV}{{[-]}}{{[-]}}:\n"
 			for line in "${GlobalLinesToRemove[@]}"; do
@@ -111,7 +113,7 @@ appvars_purge() {
 			done <<< "${AppEnvLinesToRemoveByName["${QualifiedAppName}"]}"
 		done
 		if [[ ${CI-} == true ]] || run_script 'question_prompt' Y "${Question}" "${Title}" "${ASSUMEYES:+Y}"; then
-			info "Purging '{{|App|}}${AppName}{{[-]}}' variables."
+			info "Purging '${StyledAppName}' variables."
 
 			if [[ -n ${GlobalVarsToRemove[*]-} ]]; then
 				# Remove variables from global .env file
@@ -120,7 +122,7 @@ appvars_purge() {
 					"$(printf "${Indent}{{|Var|}}%s{{[-]}}\n" "${GlobalLinesToRemove[@]}")"
 				${SED} -i -E "/^\s*(${GlobalVarsRegex})\s*=/d" "${COMPOSE_ENV}" ||
 					fatal \
-						"Failed to purge '{{|App|}}${AppName}{{[-]}}' variables." \
+						"Failed to purge '${StyledAppName}' variables." \
 						"Failing command: {{|FailingCommand|}}${SED} -i -E \"/^\\\*(${GlobalVarsRegex})\\\*/d\" \"${COMPOSE_ENV}\""
 			fi
 			for QualifiedAppName in "${AppFileQualifiedNames[@]}"; do
@@ -132,11 +134,11 @@ appvars_purge() {
 					"$(printf "${Indent}{{|Var|}}%s{{[-]}}\n" "${AppEnvLinesToRemoveByName["${QualifiedAppName}"]}")"
 				${SED} -i -E "/^\s*(${AppEnvVarsRegex})\s*=/d" "${AppEnvFile}" ||
 					fatal \
-						"Failed to purge '{{|App|}}${AppName}{{[-]}}' variables." \
+						"Failed to purge '${StyledAppName}' variables." \
 						"Failing command: {{|FailingCommand|}}${SED} -i -E \"/^\\\*(${AppEnvVarsRegex})\\\*/d\" \"${AppEnvFile}\""
 			done
 		else
-			info "Keeping '{{|App|}}${AppName}{{[-]}}' variables."
+			info "Keeping '${StyledAppName}' variables."
 		fi
 	done
 	run_script 'unset_needs_appvars_create'

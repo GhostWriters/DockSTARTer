@@ -10,7 +10,9 @@ env_appfiles() {
 	local -a Files
 	run_script 'appvars_filelist_into' Files "${appname}"
 	if [[ -z ${Files[*]-} ]]; then
-		notice "No .env.app.* files found for '{{|App|}}${appname}{{[-]}}'."
+		local StyledAppName
+		run_script 'app_styled_name_into' StyledAppName "${appname}"
+		notice "No .env.app.* files found for '${StyledAppName}'."
 		return
 	fi
 	printf '%s\n' "${Files[@]}"

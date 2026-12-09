@@ -32,11 +32,13 @@ app_image_source_note() {
 		if _app_image_source_used_config_folder_ Folder "${appname}" "${VarFile}"; then
 			local AppName Where="its config folder"
 			run_script 'app_nicename_into' AppName "${APPNAME}"
+			local StyledAppName
+			run_script 'app_styled_name_into' StyledAppName "${APPNAME}" "${AppName}"
 			if [[ -n ${Folder} ]]; then
 				Where="'{{|Folder|}}${Folder}{{[-]}}'"
 			fi
 			warn \
-				"'{{|App|}}${AppName}{{[-]}}' now runs $(_app_image_source_name_ "${Source}") instead of $(_app_image_source_name_ "${Previous}")." \
+				"'${StyledAppName}' now runs $(_app_image_source_name_ "${Source}") instead of $(_app_image_source_name_ "${Previous}")." \
 				"Each image may keep its settings in a different place in ${Where}, so they may not carry over." \
 				"Back up that folder before using the app, and see the app's README for anything else to change."
 		fi

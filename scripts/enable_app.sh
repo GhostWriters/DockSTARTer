@@ -9,14 +9,16 @@ enable_app() {
 	for APPNAME in "${AppList[@]}"; do
 		local AppName
 		run_script 'app_nicename_into' AppName "${APPNAME}"
+		local StyledAppName
+		run_script 'app_styled_name_into' StyledAppName "${APPNAME}" "${AppName}"
 		if run_script 'app_is_builtin' "${APPNAME}"; then
 			EnabledVar="${APPNAME}__ENABLED"
-			info "Enabling application '{{|App|}}${AppName}{{[-]}}'"
+			info "Enabling application '${StyledAppName}'"
 			notice "Setting variable in {{|File|}}${COMPOSE_ENV}{{[-]}}:"
 			notice "   {{|Var|}}${EnabledVar}='true'{{[-]}}"
 			run_script 'env_set' "${EnabledVar}" true
 		else
-			warn "Application '{{|App|}}${AppName}{{[-]}}' does not exist."
+			warn "Application '${StyledAppName}' does not exist."
 		fi
 	done
 }
