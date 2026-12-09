@@ -58,14 +58,14 @@ menu_config() {
 				case "${ConfigChoice}" in
 					"${Option_FullSetup}")
 						run_script 'menu_config_vars' || true
-						run_script 'menu_app_select' || true
+						run_script 'menu_app_select' menu || true
 						run_script 'menu_config_apps' || true
 						;;
 					"${Option_EditGlobalVars}")
 						run_script 'menu_config_vars' || true
 						;;
 					"${Option_SelectApps}")
-						run_script 'menu_app_select' || true
+						run_script 'menu_app_select' menu || true
 						;;
 					"${Option_EditAppVars}")
 						run_script 'menu_config_apps' || true
