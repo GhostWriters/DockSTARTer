@@ -147,7 +147,14 @@ menu_app_select() {
 		SelectedAppsDialogButtonPressed=${DIALOG_CANCEL}
 	else
 		set_screen_size
-		local SelectAppsDialogText="{{[-]}}Choose which apps you would like to install:\n Use {{|KeyCap|}}[up]{{[-]}}, {{|KeyCap|}}[down]{{[-]}}, and {{|KeyCap|}}[space]{{[-]}} to select apps, and {{|KeyCap|}}[tab]{{[-]}} to switch to the buttons at the bottom."
+		# Arrow keys show as glyphs when line drawing is on and the terminal is UTF-8.
+		local LineCharacters='' UpKey='up' DownKey='down'
+		run_script 'config_get_into' LineCharacters 'ui.line_characters' || true
+		if is_true "${LineCharacters}" && [[ -n ${TUI_CTYPE-} ]]; then
+			UpKey='↑'
+			DownKey='↓'
+		fi
+		local SelectAppsDialogText="{{[-]}}Choose which apps you would like to install:\n Use {{|KeyCap|}}[${UpKey}]{{[-]}}, {{|KeyCap|}}[${DownKey}]{{[-]}}, and {{|KeyCap|}}[space]{{[-]}} to select apps, and {{|KeyCap|}}[tab]{{[-]}} to switch to the buttons at the bottom."
 		local -a SelectedAppsDialog=(
 			"${Title}"
 			"${SelectAppsDialogText}"
@@ -310,7 +317,10 @@ dialog_show_gauge() {
 	for index in "${!DialogOptions[@]}"; do
 		resolve_styles_into DialogOptions["${index}"] DC "${DialogOptions["${index}"]}"
 	done
-	"${DIALOG}" "${DialogOptions[@]}" < "${GaugePipe}" &
+	# tui_exec's settings, inline: a backgrounded function runs in its own bash
+	# (DS1's traps keep bash from replacing itself), so $! would not be dialog's
+	# and dialog_close_gauge would leave the gauge running, reading the keyboard.
+	LC_ALL='' LANG=C LC_CTYPE="${TUI_CTYPE:-C}" "${DIALOG}" "${DialogOptions[@]}" < "${GaugePipe}" &
 	Dialog_PID=$!
 }
 whiptail_show_gauge() {

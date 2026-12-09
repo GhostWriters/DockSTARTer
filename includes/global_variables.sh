@@ -2,6 +2,37 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
+# The user's character set, saved before LC_ALL=C below when it's UTF-8, for
+# tui_exec. Only an installed locale is used (ssh can pass along one the host
+# lacks), falling back to C.UTF-8. Kept when already set, so a re-run of DS1
+# doesn't lose it.
+if [[ -z ${TUI_CTYPE+x} ]]; then
+	declare -gx TUI_CTYPE=''
+	_user_ctype_=${LC_ALL:-${LC_CTYPE:-${LANG:-}}}
+	if [[ ${_user_ctype_,,} =~ utf-?8 ]]; then
+		if command -v locale &> /dev/null; then
+			_installed_locales_=$(locale -a 2> /dev/null || true)
+			_installed_locales_=${_installed_locales_,,}
+			_installed_locales_=${_installed_locales_//-/}
+			for _try_ctype_ in "${_user_ctype_}" C.UTF-8; do
+				_try_name_=${_try_ctype_,,}
+				if [[ $'
+'${_installed_locales_}$'
+' == *$'
+'${_try_name_//-/}$'
+'* ]]; then
+					TUI_CTYPE=${_try_ctype_}
+					break
+				fi
+			done
+			unset _installed_locales_ _try_ctype_ _try_name_
+		else
+			TUI_CTYPE=${_user_ctype_}
+		fi
+	fi
+	unset _user_ctype_
+fi
+
 declare -gx LC_ALL=C
 
 # Environment Information

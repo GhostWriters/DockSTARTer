@@ -292,7 +292,8 @@ table_pipe() {
 	readarray -t ColWidths < <(longest_columns "${Cols}" "${VisibleData[@]}")
 
 	local -A CharSet
-	if is_false "${D["ui.line_characters"]-}" || in_tui_box; then
+	# Inside a dialog box, line characters need the UTF-8 character set tui_exec gives it.
+	if is_false "${D["ui.line_characters"]-}" || { in_tui_box && [[ -z ${TUI_CTYPE-} ]]; }; then
 		CharSet=(
 			["TopLeft"]="+"
 			["TopRight"]="+"
