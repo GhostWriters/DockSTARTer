@@ -25,6 +25,9 @@ commands_yml_merge() {
 	# The image source each app is merged with, recorded once the merge succeeds.
 	local -A MergedSources=()
 	for APPNAME in "${EnabledApps[@]-}"; do
+		if [[ -z ${APPNAME} ]]; then
+			continue
+		fi
 		local -l appname=${APPNAME}
 		local AppName
 		run_script 'app_nicename_into' AppName "${APPNAME}"
