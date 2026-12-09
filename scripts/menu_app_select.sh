@@ -145,6 +145,7 @@ menu_app_select() {
 	} &> "${ProgressLog}"
 	close_gauge
 
+	local DefaultItem=''
 	while true; do
 		local -i SelectedAppsDialogButtonPressed
 		local -a SelectedApps=()
@@ -152,9 +153,21 @@ menu_app_select() {
 			SelectedAppsDialogButtonPressed=${DIALOG_CANCEL}
 		else
 			set_screen_size
-			local -a ExitButtons=(--exit-only)
-			if [[ ${Caller} == menu ]]; then
-				ExitButtons=(--cancel-label:Cancel --exit-button)
+			# dialog's Exit is its help button: with --help-status it returns the ticked apps
+			local -a ExitButtons
+			if use_dialog; then
+				ExitButtons=(--no-cancel --help-label:Exit --help-status)
+				if [[ ${Caller} == menu ]]; then
+					ExitButtons=(--cancel-label:Cancel --help-label:Exit --help-status)
+				fi
+				if [[ -n ${DefaultItem} ]]; then
+					ExitButtons+=("--default-item:${DefaultItem}")
+				fi
+			else
+				ExitButtons=(--exit-only)
+				if [[ ${Caller} == menu ]]; then
+					ExitButtons=(--cancel-label:Cancel --exit-button)
+				fi
 			fi
 			# Arrow keys show as glyphs when line drawing is on and the terminal is UTF-8.
 			local LineCharacters='' UpKey='up' DownKey='down'
@@ -258,6 +271,29 @@ menu_app_select() {
 				if [[ ${Caller} == menu ]]; then
 					return 1
 				fi
+				run_script 'menu_exit'
+				;;
+			HELP) # Exit in dialog: the first line is "HELP <item under the cursor>", then the ticked apps
+				DefaultItem="${SelectedApps[0]#HELP }"
+				SelectedApps=("${SelectedApps[@]:1}")
+				local -A Ticked=()
+				local TickedApp
+				for TickedApp in "${SelectedApps[@]-}"; do
+					if [[ -n ${TickedApp} ]]; then
+						Ticked["${TickedApp}"]=1
+					fi
+				done
+				local -i i
+				for ((i = 0; i < ${#AppList[@]}; i += 3)); do
+					if [[ -z ${AppList[i]} ]]; then
+						continue
+					fi
+					if [[ -n ${Ticked["${AppList[i]}"]-} ]]; then
+						AppList[i + 2]="on"
+					else
+						AppList[i + 2]="off"
+					fi
+				done
 				run_script 'menu_exit'
 				;;
 			EXIT)
