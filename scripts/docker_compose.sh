@@ -15,7 +15,14 @@ docker_compose() {
 		local -a AppList AppNameArray
 		IFS=$' \t\n\r' read -d '' -ra AppList <<< "${APPNAME}" || true
 		run_script 'app_nicename_into_array' AppNameArray "${AppList[@]}"
-		printf -v AppName '%s, ' "${AppNameArray[@]}"
+		# Each name in its own app style
+		local -a StyledNames=()
+		local Index Styled
+		for Index in "${!AppList[@]}"; do
+			run_script 'app_styled_name_into' Styled "${AppList[Index]}" "${AppNameArray[Index]}"
+			StyledNames+=("${Styled}")
+		done
+		printf -v AppName '%s, ' "${StyledNames[@]}"
 		AppName="${AppName%, }"
 	fi
 
@@ -32,8 +39,8 @@ docker_compose() {
 		down)
 			if [[ -n ${AppName-} ]]; then
 				Question="Stop and remove: ${AppName}?"
-				NoNotice="Not stopping and removing: {{|App|}}${AppName}{{[-]}}."
-				YesNotice="Stopping and removing {{|App|}}${AppName}{{[-]}}."
+				NoNotice="Not stopping and removing: ${AppName}."
+				YesNotice="Stopping and removing ${AppName}."
 			else
 				Question="Stop and remove containers, networks, volumes, and images created by {{|ApplicationName|}}${APPLICATION_NAME}?"
 				NoNotice="Not stopping and removing containers, networks, volumes, and images created by {{|ApplicationName|}}${APPLICATION_NAME}."
@@ -43,9 +50,9 @@ docker_compose() {
 			;;
 		pause)
 			if [[ -n ${AppName-} ]]; then
-				Question="Pause: {{|App|}}${AppName}{{[-]}}?"
-				NoNotice="Not pausing: {{|App|}}${AppName}{{[-]}}."
-				YesNotice="Pausing: {{|App|}}${AppName}{{[-]}}."
+				Question="Pause: ${AppName}?"
+				NoNotice="Not pausing: ${AppName}."
+				YesNotice="Pausing: ${AppName}."
 			else
 				Question="Pause all running containers?"
 				NoNotice="Not pausing all running containers."
@@ -55,9 +62,9 @@ docker_compose() {
 			;;
 		pull)
 			if [[ -n ${AppName-} ]]; then
-				Question="Pull the latest images for: {{|App|}}${AppName}{{[-]}}?"
-				NoNotice="Not pulling the latest images for: {{|App|}}${AppName}{{[-]}}."
-				YesNotice="Pulling the latest images for: {{|App|}}${AppName}{{[-]}}."
+				Question="Pull the latest images for: ${AppName}?"
+				NoNotice="Not pulling the latest images for: ${AppName}."
+				YesNotice="Pulling the latest images for: ${AppName}."
 			else
 				Question="Pull the latest images for all enabled services?"
 				NoNotice="Not pulling the latest images for all enabled services."
@@ -67,9 +74,9 @@ docker_compose() {
 			;;
 		restart)
 			if [[ -n ${AppName-} ]]; then
-				Question="Restart: {{|App|}}${AppName}{{[-]}}?"
-				NoNotice="Not restarting: {{|App|}}${AppName}{{[-]}}."
-				YesNotice="Restarting: {{|App|}}${AppName}{{[-]}}."
+				Question="Restart: ${AppName}?"
+				NoNotice="Not restarting: ${AppName}."
+				YesNotice="Restarting: ${AppName}."
 			else
 				Question="Restart all stopped and running containers?"
 				NoNotice="Not restarting all stopped and running containers."
@@ -79,9 +86,9 @@ docker_compose() {
 			;;
 		stop)
 			if [[ -n ${AppName-} ]]; then
-				Question="Stop: {{|App|}}${AppName}{{[-]}}?"
-				NoNotice="Not stopping: {{|App|}}${AppName}{{[-]}}."
-				YesNotice="Stopping: {{|App|}}${AppName}{{[-]}}."
+				Question="Stop: ${AppName}?"
+				NoNotice="Not stopping: ${AppName}."
+				YesNotice="Stopping: ${AppName}."
 			else
 				Question="Stop all running services?"
 				NoNotice="Not stopping all running services."
@@ -91,9 +98,9 @@ docker_compose() {
 			;;
 		unpause)
 			if [[ -n ${AppName-} ]]; then
-				Question="Unpause: {{|App|}}${AppName}{{[-]}}?"
-				NoNotice="Not unpausing: {{|App|}}${AppName}{{[-]}}."
-				YesNotice="Unpausing: {{|App|}}${AppName}{{[-]}}."
+				Question="Unpause: ${AppName}?"
+				NoNotice="Not unpausing: ${AppName}."
+				YesNotice="Unpausing: ${AppName}."
 			else
 				Question="Unpause all running containers?"
 				NoNotice="Not unpausing all running containers."
@@ -103,9 +110,9 @@ docker_compose() {
 			;;
 		update)
 			if [[ -n ${AppName-} ]]; then
-				Question="Update and start: {{|App|}}${AppName}{{[-]}}?"
-				NoNotice="Not updating and starting: {{|App|}}${AppName}{{[-]}}."
-				YesNotice="Updating and starting: {{|App|}}${AppName}{{[-]}}."
+				Question="Update and start: ${AppName}?"
+				NoNotice="Not updating and starting: ${AppName}."
+				YesNotice="Updating and starting: ${AppName}."
 			else
 				Question="Update and start containers for all enabled services?"
 				NoNotice="Not updating and starting containers for all enabled services."
@@ -115,9 +122,9 @@ docker_compose() {
 			;;
 		up)
 			if [[ -n ${AppName-} ]]; then
-				Question="Start: {{|App|}}${AppName}{{[-]}}?"
-				NoNotice="Not starting: {{|App|}}${AppName}{{[-]}}."
-				YesNotice="Starting: {{|App|}}${AppName}{{[-]}}."
+				Question="Start: ${AppName}?"
+				NoNotice="Not starting: ${AppName}."
+				YesNotice="Starting: ${AppName}."
 			else
 				Question="Start containers for all enabled services?"
 				NoNotice="Not starting containers for all enabled services."

@@ -12,6 +12,7 @@ apply_config() {
 	set_global_variables
 	run_script 'config_theme'
 	run_script 'config_package_manager'
+	run_script 'app_template_reference_sync'
 }
 
 test_apply_config() {

@@ -18,7 +18,9 @@ app_has_image_source() {
 	fi
 	local -l baseappname
 	run_script 'appname_to_baseappname_into' baseappname "${appname}"
-	local -a Files=("${TEMPLATES_FOLDER}/${baseappname}/"*"-${Source}.yml")
+	local Folder
+	run_script 'app_template_folder_into' Folder "${baseappname}"
+	local -a Files=("${Folder}/"*"-${Source}.yml")
 	[[ -e ${Files[0]} ]]
 }
 

@@ -445,7 +445,9 @@ declare -Ag C=( # Pre-defined colors
 	[UnitTestFail]="{{[red]}}"
 	[UnitTestFailArrow]="{{[red]}}"
 
-	[App]="{{[cyan]}}"
+	[App]="{{[cyan]}}{{[::B]}}"
+	[UserApp]="{{[cyan]}}"
+	[UserTemplate]="{{[cyan]}}{{[::BU]}}"
 	[ApplicationName]="{{[cyan]}}{{[::B]}}"
 	[Branch]="{{[cyan]}}"
 	[FailingCommand]="{{[red]}}"

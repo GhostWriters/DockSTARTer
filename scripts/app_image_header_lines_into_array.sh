@@ -37,10 +37,12 @@ app_image_header_lines_into_array() {
 
 	local -l _aihl_baseapp_
 	run_script 'appname_to_baseappname_into' _aihl_baseapp_ "${_aihl_appname_}"
+	local _aihl_Folder_
+	run_script 'app_template_folder_into' _aihl_Folder_ "${_aihl_baseapp_}"
 	local -a _aihl_Values_=()
 	local _aihl_File_
 	local LC_ALL=C
-	for _aihl_File_ in "${TEMPLATES_FOLDER}/${_aihl_baseapp_}/"*".${ARCH}-"*.yml; do
+	for _aihl_File_ in "${_aihl_Folder_}/"*".${ARCH}-"*.yml; do
 		if [[ -f ${_aihl_File_} ]]; then
 			local _aihl_Name_="${_aihl_File_##*/}"
 			_aihl_Name_="${_aihl_Name_%.yml}"

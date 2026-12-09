@@ -9,14 +9,16 @@ appvars_create() {
 		local -l appname=${APPNAME}
 		local AppName
 		run_script 'app_nicename_into' AppName "${APPNAME}"
+		local StyledAppName
+		run_script 'app_styled_name_into' StyledAppName "${APPNAME}" "${AppName}"
 		if ! run_script 'appname_is_valid' "${appname}"; then
-			error "'{{|App|}}${AppName}{{[-]}}' is not a valid application name."
+			error "'${StyledAppName}' is not a valid application name."
 			continue
 		fi
 
 		if ! run_script 'needs_appvars_create' "${appname}"; then
 			# Variables for app have already been created, nothing to do
-			notice "Environment variables already created for '{{|App|}}${AppName}{{[-]}}'"
+			notice "Environment variables already created for '${StyledAppName}'"
 			continue
 		fi
 
@@ -24,7 +26,7 @@ appvars_create() {
 			local AppDefaultGlobalEnvFile
 			run_script 'app_instance_file_into' AppDefaultGlobalEnvFile "${appname}" ".env"
 
-			info "Creating environment variables for '{{|App|}}${AppName}{{[-]}}'."
+			info "Creating environment variables for '${StyledAppName}'."
 			if ! run_script 'env_var_exists' "${APPNAME}_ENABLED"; then
 				run_script 'env_migrate' "${APPNAME}_ENABLED" "${APPNAME}__ENABLED"
 			fi
@@ -75,9 +77,9 @@ appvars_create() {
 			done
 
 			run_script 'appvars_sanitize' "${AppName}"
-			info "Environment variables created for '{{|App|}}${AppName}{{[-]}}'."
+			info "Environment variables created for '${StyledAppName}'."
 		else
-			warn "Application '{{|App|}}${AppName}{{[-]}}' does not exist."
+			warn "Application '${StyledAppName}' does not exist."
 		fi
 		run_script 'unset_needs_appvars_create' "${appname}"
 	done

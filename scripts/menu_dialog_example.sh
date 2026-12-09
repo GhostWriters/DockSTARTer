@@ -56,6 +56,7 @@ menu_dialog_example() {
 	local -a DialogOptions=(
 		"" "" "${Helpline}"
 		"BuiltInApp" "Built In App Description" "${Helpline}"
+		"UserTemplateApp" "{{|ListAppUserTemplate|}}User Template App Description" "${Helpline}"
 		"UserDefinedApp" "{{|ListAppUserDefined|}}User Defined App Description" "${Helpline}"
 		"" "" "${Helpline}"
 		"Variable File Heading" "{{|LineHeading|}}*** ${COMPOSE_ENV} ***" "${Helpline}"

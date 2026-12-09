@@ -27,7 +27,8 @@ apptemplate_filelist_into() {
 	local -l _atfi_baseapp_
 	run_script 'appname_to_baseappname_into' _atfi_baseapp_ "${_atfi_appname_}"
 
-	local _atfi_TemplateFolder_="${TEMPLATES_FOLDER}/${_atfi_baseapp_}"
+	local _atfi_TemplateFolder_
+	run_script 'app_template_folder_into' _atfi_TemplateFolder_ "${_atfi_baseapp_}"
 	[[ -d ${_atfi_TemplateFolder_} ]] || return 0
 
 	local _atfi_Prefix_='.env.app.'

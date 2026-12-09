@@ -129,6 +129,8 @@ menu_app_select() {
 			run_script 'appname_to_instancename_into' _mas_instance_ "${AppName}"
 			if [[ -n ${_mas_instance_} ]]; then
 				AppColor="{{|ListAppUserDefined|}}"
+			elif run_script 'app_is_user_template' "${AppName}"; then
+				AppColor="{{|ListAppUserTemplate|}}"
 			fi
 			if [[ ${AppName} =~ ^(${AddedAppsRegex})$ ]]; then
 				AppList+=("${AppName}" "${AppColor}${AppDescription}" "on")

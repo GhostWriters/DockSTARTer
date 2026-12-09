@@ -28,25 +28,27 @@ commands_yml_merge() {
 		local -l appname=${APPNAME}
 		local AppName
 		run_script 'app_nicename_into' AppName "${APPNAME}"
+		local StyledAppName
+		run_script 'app_styled_name_into' StyledAppName "${APPNAME}" "${AppName}"
 		local APP_FOLDER
 		run_script 'app_instance_folder_into' APP_FOLDER "${appname}"
 		if [[ -d ${APP_FOLDER}/ ]]; then
 			if run_script 'app_is_deprecated' "${APPNAME}"; then
 				warn \
-					"'{{|App|}}${AppName}{{[-]}}' IS DEPRECATED!" \
+					"'${StyledAppName}' IS DEPRECATED!" \
 					"Please run '{{|UserCommand|}}${APPLICATION_COMMAND} --status-disable ${AppName}{{[-]}}' to disable it."
 			fi
 			# The image source picks each file's variant: <name>-<source>.yml.
 			local ImageSource
 			run_script 'app_image_source_into' ImageSource "${APPNAME}"
 			if [[ -n ${ImageSource} ]] && ! run_script 'app_has_image_source' "${appname}" "${ImageSource}"; then
-				error "'{{|Var|}}${APPNAME}__IMAGE_SOURCE{{[-]}}' is '${ImageSource}', but {{|App|}}${appname}{{[-]}} has no '${ImageSource}' image."
+				error "'{{|Var|}}${APPNAME}__IMAGE_SOURCE{{[-]}}' is '${ImageSource}', but ${StyledAppName} has no '${ImageSource}' image."
 				return 1
 			fi
 			local main_template
 			run_script 'app_variant_file_into' main_template "${appname}" "*.yml" "${ImageSource}"
 			if [[ -z ${main_template} ]]; then
-				error "The '${ImageSource}' image of {{|App|}}${appname}{{[-]}} has an empty main file."
+				error "The '${ImageSource}' image of ${StyledAppName} has an empty main file."
 				return 1
 			fi
 			local main_yml
@@ -54,7 +56,7 @@ commands_yml_merge() {
 			if [[ -f ${main_yml} ]]; then
 				local arch_template
 				if ! run_script 'app_variant_file_into' arch_template "${appname}" "*.${ARCH}.yml" "${ImageSource}" arch; then
-					error "The '${ImageSource}' image of {{|App|}}${appname}{{[-]}} isn't available on ${ARCH}."
+					error "The '${ImageSource}' image of ${StyledAppName} isn't available on ${ARCH}."
 					return 1
 				fi
 				local arch_yml
@@ -99,7 +101,7 @@ commands_yml_merge() {
 				fi
 				COMPOSE_FILE="${COMPOSE_FILE}:${main_yml}"
 				MergedSources["${APPNAME}"]="${ImageSource}"
-				info "All configurations for '{{|App|}}${AppName}{{[-]}}' are included."
+				info "All configurations for '${StyledAppName}' are included."
 			else
 				error "File '{{|File|}}${main_yml}{{[-]}}' does not exist."
 				return 1

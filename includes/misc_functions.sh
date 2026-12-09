@@ -110,6 +110,15 @@ folder_is_empty() {
 	)
 }
 
+# True when a folder in USER_APPS_FOLDER is newer than SentinelFile. Adding,
+# removing or renaming a user template changes its parent folder's time, which
+# a check of the template's own files misses when they keep older times.
+user_apps_folders_changed() {
+	local SentinelFile=${1-}
+	[[ -d ${USER_APPS_FOLDER-} ]] || return 1
+	[[ -n $(find "${USER_APPS_FOLDER}" -type d -newer "${SentinelFile}" -print -quit 2> /dev/null) ]]
+}
+
 longest_columns() {
 	# 'longest_columns' int NumberOfColumns, array Elements
 	if [[ ! ${1-} =~ ^[0-9]+$ || ${1} -lt 0 ]]; then
