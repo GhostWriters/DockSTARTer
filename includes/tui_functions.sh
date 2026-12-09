@@ -161,7 +161,9 @@ _tui_backtitle_() {
 }
 
 # Runs dialog or whiptail in the user's UTF-8 character set (DS1 itself runs
-# under LC_ALL=C), so non-ASCII text draws as characters, not bytes.
+# under LC_ALL=C), so non-ASCII text draws as characters, not bytes. Not for
+# background use: $! would be a bash process, not the program (see
+# dialog_show_gauge).
 tui_exec() {
 	LC_ALL='' LANG=C LC_CTYPE="${TUI_CTYPE:-C}" "$@"
 }

@@ -317,7 +317,10 @@ dialog_show_gauge() {
 	for index in "${!DialogOptions[@]}"; do
 		resolve_styles_into DialogOptions["${index}"] DC "${DialogOptions["${index}"]}"
 	done
-	tui_exec "${DIALOG}" "${DialogOptions[@]}" < "${GaugePipe}" &
+	# tui_exec's settings, inline: a backgrounded function runs in its own bash
+	# (DS1's traps keep bash from replacing itself), so $! would not be dialog's
+	# and dialog_close_gauge would leave the gauge running, reading the keyboard.
+	LC_ALL='' LANG=C LC_CTYPE="${TUI_CTYPE:-C}" "${DIALOG}" "${DialogOptions[@]}" < "${GaugePipe}" &
 	Dialog_PID=$!
 }
 whiptail_show_gauge() {
