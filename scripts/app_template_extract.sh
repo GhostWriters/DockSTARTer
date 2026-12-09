@@ -16,7 +16,10 @@ app_template_extract() {
 	local -l AppName=${1-}
 	local DestArg=${2-}
 	if [[ ${AppName} == ".template" ]]; then
-		error "The '{{|Folder|}}.TEMPLATE{{[-]}}' reference can't be extracted; it is kept up to date in '{{|Folder|}}${USER_APPS_FOLDER}/.TEMPLATE{{[-]}}'. Use '{{|UserCommand|}}${APPLICATION_COMMAND} --app-template-new <appname>{{[-]}}' to start a new template from it."
+		error \
+			"The '{{|Folder|}}.TEMPLATE{{[-]}}' reference can't be extracted." \
+			"It is kept up to date in '{{|Folder|}}${USER_APPS_FOLDER}/.TEMPLATE{{[-]}}'." \
+			"Use '{{|UserCommand|}}${APPLICATION_COMMAND} --app-template-new <appname>{{[-]}}' to start a new template from it."
 		return 1
 	fi
 	if [[ -z ${AppName} ]] || ! run_script 'appname_is_valid' "${AppName}" || [[ ${AppName} == *__* ]]; then
