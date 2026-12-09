@@ -12,6 +12,9 @@ unset_needs_env_update() {
 		local -a ReferencedApps
 		run_script 'app_list_referenced_into_array' ReferencedApps
 		for AppName in "${ReferencedApps[@]-}"; do
+			if [[ -z ${AppName} ]]; then
+				continue
+			fi
 			local AppEnvFile
 			run_script 'app_env_file_into' AppEnvFile "${AppName}"
 			run_script 'unset_needs_env_update' "${AppEnvFile}"
