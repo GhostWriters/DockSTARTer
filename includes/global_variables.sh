@@ -138,6 +138,9 @@ declare -gx CONFIG_FOLDER
 declare -gx LITERAL_COMPOSE_FOLDER
 declare -gx LITERAL_CONFIG_FOLDER
 declare -gx APP_ENV_FOLDER
+declare -gx USER_APPS_FOLDER
+# Base app name -> resolved template folder (see app_template_folder_into)
+declare -gA APP_TEMPLATE_FOLDER_CACHE=()
 
 set_global_variables() {
 	if [[ -z ${LITERAL_CONFIG_FOLDER} ]]; then
@@ -176,4 +179,8 @@ set_global_variables() {
 	declare -gx COMPOSE_OVERRIDE="${COMPOSE_FOLDER}/${COMPOSE_OVERRIDE_NAME}"
 	declare -gx COMPOSE_ENV="${COMPOSE_FOLDER}/.env"
 	declare -gx APP_ENV_FOLDER="${COMPOSE_FOLDER}/${APP_ENV_FOLDER_NAME}"
+	# User app templates, shared with DockSTARTer2
+	declare -gx USER_APPS_FOLDER="${COMPOSE_FOLDER}/user/apps"
+	# shellcheck disable=SC2034 # (warning): APP_TEMPLATE_FOLDER_CACHE is read by app_template_folder_into.
+	APP_TEMPLATE_FOLDER_CACHE=()
 }

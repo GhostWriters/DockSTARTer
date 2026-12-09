@@ -5,9 +5,9 @@ IFS=$'\n\t'
 app_is_builtin() {
 	local -l appname=${1-}
 
-	local -l baseapp
-	run_script 'appname_to_baseappname_into' baseapp "${appname}"
-	[[ -d "${TEMPLATES_FOLDER}/${baseapp}" ]]
+	local Folder
+	run_script 'app_template_folder_into' Folder "${appname}"
+	[[ -d ${Folder} ]]
 }
 
 test_app_is_builtin() {

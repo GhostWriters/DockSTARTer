@@ -17,7 +17,7 @@ app_instance_folder_into() {
 
 	local _aifld_baseapp_ _aifld_TemplateFolder_ _aifld_InstanceFolder_
 	run_script 'appname_to_baseappname_into' _aifld_baseapp_ "${_aifld_appname_}"
-	_aifld_TemplateFolder_="${TEMPLATES_FOLDER}/${_aifld_baseapp_}"
+	run_script 'app_template_folder_into' _aifld_TemplateFolder_ "${_aifld_baseapp_}"
 	_aifld_InstanceFolder_="${INSTANCES_FOLDER}/${_aifld_appname_}"
 
 	_aifld_out_="${_aifld_InstanceFolder_}"
