@@ -237,9 +237,9 @@ menu_app_select() {
 					run_script 'env_update'
 					update_gauge 1 "${UpdateVars}" "_InProgress_" "_Completed_"
 				} &> "${ProgressLog}"
+				sleep "${DIALOGTIMEOUT}"
+				close_gauge
 			fi
-			sleep "${DIALOGTIMEOUT}"
-			close_gauge
 			return 0
 			;;
 		CANCEL | ESC)
@@ -336,7 +336,7 @@ show_gauge() {
 }
 
 dialog_close_gauge() {
-	# Each step is guarded: Done with no changes closes without a gauge open, and PID 0 or fd 0 would mean the process group or stdin
+	# Skip steps with nothing open: PID 0 would signal the process group and fd 0 is stdin
 	if [[ ${Dialog_PID} -gt 0 ]]; then
 		kill -SIGTERM "${Dialog_PID}" &> /dev/null || true
 		wait "${Dialog_PID}" &> /dev/null || true
