@@ -7,6 +7,12 @@ env_create() {
 		WATCHTOWER
 	)
 
+	if [[ ! -f ${COMPOSE_ENV} && ! -f ${COMPOSE_ENV_DEFAULT_FILE} ]]; then
+		fatal_notrace \
+			"Global .env template '{{|File|}}${COMPOSE_ENV_DEFAULT_FILE}{{[-]}}' not found." \
+			"Run '{{|UserCommand|}}${APPLICATION_COMMAND} -u{{[-]}}' to update {{|ApplicationName|}}${TEMPLATES_NAME}{{[-]}}."
+	fi
+
 	if ! [[ -d ${COMPOSE_FOLDER} ]]; then
 		notice "Creating folder '{{|Folder|}}${COMPOSE_FOLDER}{{[-]}}'."
 		mkdir -p "${COMPOSE_FOLDER}" ||
@@ -31,7 +37,8 @@ env_create() {
 		run_script 'env_sanitize' --skip-backup
 		local -a ReferencedApps
 		run_script 'app_list_referenced_into_array' ReferencedApps
-		if [[ -n ${DefaultApps-} && -z ${ReferencedApps[*]-} ]]; then
+		# An override with its own services is a setup of its own, so it gets no default apps
+		if [[ -n ${DefaultApps-} && -z ${ReferencedApps[*]-} ]] && ! run_script 'override_has_services'; then
 			info "Installing default applications."
 			run_script 'appvars_create' "${DefaultApps[@]}"
 			run_script 'env_sanitize' --skip-backup

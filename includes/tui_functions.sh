@@ -59,6 +59,7 @@ set_screen_size() {
 }
 
 _tui_backtitle_() {
+	local LC_ALL=${TUI_CTYPE:-C} # count characters, not bytes
 	local LeftHeading CenterHeading RightHeading
 
 	local LeftHeading="{{|Hostname|}}${HOSTNAME}{{[-]}}"
@@ -159,6 +160,14 @@ _tui_backtitle_() {
 	fi
 }
 
+# Runs dialog or whiptail in the user's UTF-8 character set (DS1 itself runs
+# under LC_ALL=C), so non-ASCII text draws as characters, not bytes. Not for
+# background use: $! would be a bash process, not the program (see
+# dialog_show_gauge).
+tui_exec() {
+	LC_ALL='' LANG=C LC_CTYPE="${TUI_CTYPE:-C}" "$@"
+}
+
 _dialog_() {
 	local -a DialogOptions=()
 	local Option _rsi_opt_
@@ -168,7 +177,7 @@ _dialog_() {
 	done
 
 	_tui_backtitle_
-	${DIALOG} --file "${DIALOG_OPTIONS_FILE}" --backtitle "${BACKTITLE}" "${DialogOptions[@]}"
+	tui_exec "${DIALOG}" --file "${DIALOG_OPTIONS_FILE}" --backtitle "${BACKTITLE}" "${DialogOptions[@]}"
 }
 _whiptail_() {
 	local -a WhiptailOptions=()
@@ -179,7 +188,7 @@ _whiptail_() {
 	done
 
 	_tui_backtitle_
-	${WHIPTAIL} "${WHIPTAIL_OPTIONS[@]}" --backtitle "${BACKTITLE}" "${WhiptailOptions[@]}" 3>&1 1>&2 2>&3
+	tui_exec "${WHIPTAIL}" "${WHIPTAIL_OPTIONS[@]}" --backtitle "${BACKTITLE}" "${WhiptailOptions[@]}" 3>&1 1>&2 2>&3
 }
 
 tui_box_enter() {
@@ -258,7 +267,8 @@ tui_pipe_close() {
 	local -n _tpc_pid_="${2}"
 	if [[ _tpc_fd_ -ne 1 ]]; then
 		local _tpc_fd_val_=${_tpc_fd_}
-		exec {_tpc_fd_val_}<&- &> /dev/null || true
+		# Braces keep the redirect off the shell: a bare exec would apply it to the shell's own stdout and stderr
+		{ exec {_tpc_fd_val_}<&-; } 2> /dev/null || true
 		wait "${_tpc_pid_}" &> /dev/null || true
 		tui_box_exit
 	fi
@@ -280,7 +290,7 @@ dialog_run_script() {
 		tui_box_enter
 		run_script "${SCRIPTSNAME}" "$@" >&${DialogBox_FD} 2>&1 || result=$?
 		tui_box_exit
-		exec {DialogBox_FD}<&- &> /dev/null || true
+		{ exec {DialogBox_FD}<&-; } 2> /dev/null || true
 		wait ${DialogBox_PID} &> /dev/null || true
 		return ${result}
 	else
@@ -336,7 +346,8 @@ run_command_tui() {
 # Parses common --option[:value] flags from positional params into a DialogOptions array.
 # Uses namerefs to modify the caller's DialogOptions and Maximized variables directly.
 # Saves the count of consumed positional args to CountRef — caller must: shift "${CountRef}"
-# Sets _DIALOG_EXIT_BUTTON_ to 1 if --exit-button was present (caller must remap return codes).
+# Sets _DIALOG_EXIT_BUTTON_ to 1 for --exit-button (Cancel and Exit) or 2 for --exit-only (Exit
+# in place of Cancel); the caller remaps the return codes.
 _dialog_parse_options_() {
 	local -n _dpo_opts_="${1}"
 	local -n _dpo_max_="${2}"
@@ -352,6 +363,7 @@ _dialog_parse_options_() {
 			--maximized) _dpo_max_=1 ;;
 			--timeout:*) _dpo_opts_+=("--timeout" "${1#*:}") ;;
 			--exit-button) _dpo_exit_btn_=1 ;;
+			--exit-only) _dpo_exit_btn_=2 ;;
 			--extra-label:*) _dpo_opts_+=("--extra-button" "--extra-label" "${1#*:}") ;;
 			--help-label:*) _dpo_opts_+=("--help-button" "--help-label" "${1#*:}") ;;
 			--cancel-label:*) _dpo_cancel_label_="${1#*:}" ;;
@@ -369,6 +381,9 @@ _dialog_parse_options_() {
 	if [[ _dpo_exit_btn_ -eq 1 ]]; then
 		_DIALOG_EXIT_BUTTON_=1
 		_dpo_opts_+=("--extra-button" "--extra-label" "${_dpo_cancel_label_:-Cancel}" "--cancel-label" "Exit")
+	elif [[ _dpo_exit_btn_ -eq 2 ]]; then
+		_DIALOG_EXIT_BUTTON_=2
+		_dpo_opts_+=("--cancel-label" "Exit")
 	elif [[ -n ${_dpo_cancel_label_} ]]; then
 		_dpo_opts_+=("--cancel-label" "${_dpo_cancel_label_}")
 	fi
@@ -378,12 +393,14 @@ _dialog_parse_options_() {
 # Parses common --option[:value] flags from positional params into a WhiptailOptions array.
 # Uses namerefs to modify the caller's WhiptailOptions and Maximized variables directly.
 # Saves the count of consumed positional args to CountRef — caller must: shift "${CountRef}"
+# Sets _DIALOG_EXIT_BUTTON_ to 2 for --exit-only (Exit in place of Cancel); the caller remaps the return code.
 _whiptail_parse_options_() {
 	local -n _wpo_opts_="${1}"
 	local -n _wpo_max_="${2}"
 	local -n _wpo_cnt_="${3}"
 	_wpo_max_=0
 	_wpo_cnt_=0
+	_DIALOG_EXIT_BUTTON_=0
 	shift 3
 	while [[ ${1-} == --* ]]; do
 		case "${1}" in
@@ -395,6 +412,10 @@ _whiptail_parse_options_() {
 			--help-label:*) ;;  # ignore
 			--no-collapse) ;;   # ignore — dialog-only
 			--no-hot-list) ;;   # ignore — dialog-only
+			--exit-only)
+				_DIALOG_EXIT_BUTTON_=2
+				_wpo_opts_+=("--cancel-button" "Exit")
+				;;
 			--ok-label:*) _wpo_opts_+=("--ok-button" "${1#*:}") ;;
 			--yes-label:*) _wpo_opts_+=("--yes-button" "${1#*:}") ;;
 			--no-label:*) _wpo_opts_+=("--no-button" "${1#*:}") ;;
@@ -414,6 +435,7 @@ _whiptail_parse_options_() {
 # Computes WindowWidth for non-maximized list dialogs based on content.
 # Sets width to wmax if content overflows, 0 (auto) otherwise.
 _dialog_calc_list_width_() {
+	local LC_ALL=${TUI_CTYPE:-C} # count characters, not bytes
 	local -n _dclw_w_="${1}"
 	local _dclw_title_="${2}"
 	local _dclw_sub_="${3}"
@@ -435,7 +457,7 @@ _dialog_calc_list_width_() {
 	local _dclw_clean_sub_
 	strip_styles_into _dclw_clean_sub_ "${_dclw_sub_}"
 	local -i _dclw_subw_
-	_dclw_subw_="$("${DIALOG}" --output-fd 1 --print-text-size "${_dclw_clean_sub_}" 0 0 2> /dev/null | cut -d ' ' -f 2)"
+	_dclw_subw_="$(tui_exec "${DIALOG}" --output-fd 1 --print-text-size "${_dclw_clean_sub_}" 0 0 2> /dev/null | cut -d ' ' -f 2)"
 	local -i _dclw_titlew_=$((3 + 12 + ${#_dclw_title_} + 3))
 	local -i _dclw_req_=$((_dclw_labelw_ > _dclw_subw_ ? _dclw_labelw_ : _dclw_subw_))
 	_dclw_req_=$((_dclw_req_ > _dclw_titlew_ ? _dclw_req_ : _dclw_titlew_))
@@ -517,17 +539,17 @@ _dialog_calc_list_size_() {
 		_dcls_h_=${_dcls_hmax_}
 		_dcls_w_=${_dcls_wmax_}
 		local -i _dcls_tr_
-		_dcls_tr_="$("${DIALOG}" --output-fd 1 --print-text-size "${_dcls_clean_sub_}" "${_dcls_h_}" "${_dcls_w_}" 2> /dev/null | cut -d ' ' -f 1)"
+		_dcls_tr_="$(tui_exec "${DIALOG}" --output-fd 1 --print-text-size "${_dcls_clean_sub_}" "${_dcls_h_}" "${_dcls_w_}" 2> /dev/null | cut -d ' ' -f 1)"
 		_dcls_m_=$((LINES - D["TextRowsAdjust"] - _dcls_tr_))
 	else
 		local -i _dcls_sh_
-		_dcls_sh_="$("${DIALOG}" --output-fd 1 --print-text-size "${_dcls_clean_sub_}" 0 0 2> /dev/null | cut -d ' ' -f 1)"
+		_dcls_sh_="$(tui_exec "${DIALOG}" --output-fd 1 --print-text-size "${_dcls_clean_sub_}" 0 0 2> /dev/null | cut -d ' ' -f 1)"
 		local -i _dcls_ic_="${6:-0}"
 		local -i _dcls_required_=$((_dcls_sh_ + _dcls_ic_ + 8))
 		if [[ ${_dcls_required_} -ge ${_dcls_hmax_} ]]; then
 			_dcls_h_=${_dcls_hmax_}
 			local -i _dcls_tr_
-			_dcls_tr_="$("${DIALOG}" --output-fd 1 --print-text-size "${_dcls_clean_sub_}" "${_dcls_h_}" "${_dcls_w_}" 2> /dev/null | cut -d ' ' -f 1)"
+			_dcls_tr_="$(tui_exec "${DIALOG}" --output-fd 1 --print-text-size "${_dcls_clean_sub_}" "${_dcls_h_}" "${_dcls_w_}" 2> /dev/null | cut -d ' ' -f 1)"
 			_dcls_m_=$((LINES - D["TextRowsAdjust"] - _dcls_tr_))
 		else
 			_dcls_m_=${_dcls_ic_}
@@ -800,7 +822,7 @@ dialog_form() {
 	# form_height=0 (auto-size) is always appended before the field definitions in "$@"
 	_dialog_ "${DialogOptions[@]}" --form "${Message}" "${WindowHeight}" "${WindowWidth}" 0 "$@" || result=$?
 	echo -n "${S["BS"]}" >&2
-	[[ _DIALOG_EXIT_BUTTON_ -eq 1 && result -eq DIALOG_CANCEL ]] && return ${DIALOG_EXIT}
+	[[ _DIALOG_EXIT_BUTTON_ -gt 0 && result -eq DIALOG_CANCEL ]] && return ${DIALOG_EXIT}
 	[[ _DIALOG_EXIT_BUTTON_ -eq 1 && result -eq DIALOG_EXTRA ]] && return ${DIALOG_CANCEL}
 	return ${result}
 }
@@ -813,6 +835,7 @@ whiptail_form() {
 	local -i Maximized=0
 
 	local -i _n_=0
+	local -i _DIALOG_EXIT_BUTTON_=0
 	_whiptail_parse_options_ WhiptailOptions Maximized _n_ "$@"
 	shift "${_n_}"
 
@@ -825,6 +848,7 @@ whiptail_form() {
 	# form_height=0 (auto-size) is always appended before the field definitions in "$@"
 	_whiptail_ "${WhiptailOptions[@]}" --form "${Message}" "${WindowHeight}" "${WindowWidth}" 0 "$@" || result=$?
 	echo -n "${S["BS"]}" >&2
+	[[ _DIALOG_EXIT_BUTTON_ -gt 0 && result -eq DIALOG_CANCEL ]] && return ${DIALOG_EXIT}
 	return ${result}
 }
 tui_form() {
@@ -867,7 +891,7 @@ dialog_menu() {
 	local -i result=0
 	_dialog_ "${DialogOptions[@]}" --menu "${StyledSubTitle}" "${WindowHeight}" "${WindowWidth}" "${MenuHeight}" "${Items[@]}" || result=$?
 	echo -n "${S["BS"]}" >&2
-	[[ _DIALOG_EXIT_BUTTON_ -eq 1 && result -eq DIALOG_CANCEL ]] && return ${DIALOG_EXIT}
+	[[ _DIALOG_EXIT_BUTTON_ -gt 0 && result -eq DIALOG_CANCEL ]] && return ${DIALOG_EXIT}
 	[[ _DIALOG_EXIT_BUTTON_ -eq 1 && result -eq DIALOG_EXTRA ]] && return ${DIALOG_CANCEL}
 	return ${result}
 }
@@ -881,6 +905,7 @@ whiptail_menu() {
 	local -i Maximized=0
 
 	local -i _n_=0
+	local -i _DIALOG_EXIT_BUTTON_=0
 	_whiptail_parse_options_ WhiptailOptions Maximized _n_ "$@"
 	shift "${_n_}"
 	local -a Items=("$@")
@@ -910,6 +935,7 @@ whiptail_menu() {
 	local -i result=0
 	_whiptail_ "${WhiptailOptions[@]}" --menu "${SubTitle}" "${WindowHeight}" "${WindowWidth}" "${MenuHeight}" "${Items[@]}" || result=$?
 	echo -n "${S["BS"]}" >&2
+	[[ _DIALOG_EXIT_BUTTON_ -gt 0 && result -eq DIALOG_CANCEL ]] && return ${DIALOG_EXIT}
 	return ${result}
 }
 
@@ -945,7 +971,7 @@ dialog_checklist() {
 	local -i result=0
 	_dialog_ "${DialogOptions[@]}" --checklist "${StyledSubTitle}" "${WindowHeight}" "${WindowWidth}" "${MenuHeight}" "${Items[@]}" || result=$?
 	echo -n "${S["BS"]}" >&2
-	[[ _DIALOG_EXIT_BUTTON_ -eq 1 && result -eq DIALOG_CANCEL ]] && return ${DIALOG_EXIT}
+	[[ _DIALOG_EXIT_BUTTON_ -gt 0 && result -eq DIALOG_CANCEL ]] && return ${DIALOG_EXIT}
 	[[ _DIALOG_EXIT_BUTTON_ -eq 1 && result -eq DIALOG_EXTRA ]] && return ${DIALOG_CANCEL}
 	return ${result}
 }
@@ -958,6 +984,7 @@ whiptail_checklist() {
 	local -i Maximized=0
 
 	local -i _n_=0
+	local -i _DIALOG_EXIT_BUTTON_=0
 	_whiptail_parse_options_ WhiptailOptions Maximized _n_ "$@"
 	shift "${_n_}"
 	local -a Items=("$@")
@@ -987,6 +1014,7 @@ whiptail_checklist() {
 	local -i result=0
 	_whiptail_ "${WhiptailOptions[@]}" --checklist "${SubTitle}" "${WindowHeight}" "${WindowWidth}" "${MenuHeight}" "${Items[@]}" || result=$?
 	echo -n "${S["BS"]}" >&2
+	[[ _DIALOG_EXIT_BUTTON_ -gt 0 && result -eq DIALOG_CANCEL ]] && return ${DIALOG_EXIT}
 	return ${result}
 }
 
@@ -1022,7 +1050,7 @@ dialog_radiolist() {
 	local -i result=0
 	_dialog_ "${DialogOptions[@]}" --radiolist "${StyledSubTitle}" "${WindowHeight}" "${WindowWidth}" "${MenuHeight}" "${Items[@]}" || result=$?
 	echo -n "${S["BS"]}" >&2
-	[[ _DIALOG_EXIT_BUTTON_ -eq 1 && result -eq DIALOG_CANCEL ]] && return ${DIALOG_EXIT}
+	[[ _DIALOG_EXIT_BUTTON_ -gt 0 && result -eq DIALOG_CANCEL ]] && return ${DIALOG_EXIT}
 	[[ _DIALOG_EXIT_BUTTON_ -eq 1 && result -eq DIALOG_EXTRA ]] && return ${DIALOG_CANCEL}
 	return ${result}
 }
@@ -1035,6 +1063,7 @@ whiptail_radiolist() {
 	local -i Maximized=0
 
 	local -i _n_=0
+	local -i _DIALOG_EXIT_BUTTON_=0
 	_whiptail_parse_options_ WhiptailOptions Maximized _n_ "$@"
 	shift "${_n_}"
 	local -a Items=("$@")
@@ -1064,6 +1093,7 @@ whiptail_radiolist() {
 	local -i result=0
 	_whiptail_ "${WhiptailOptions[@]}" --radiolist "${SubTitle}" "${WindowHeight}" "${WindowWidth}" "${MenuHeight}" "${Items[@]}" || result=$?
 	echo -n "${S["BS"]}" >&2
+	[[ _DIALOG_EXIT_BUTTON_ -gt 0 && result -eq DIALOG_CANCEL ]] && return ${DIALOG_EXIT}
 	return ${result}
 }
 

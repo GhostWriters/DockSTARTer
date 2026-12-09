@@ -12,8 +12,10 @@ app_filter_runnable_into_array() {
 	for _afri_app_ in "$@"; do
 		local -l _afri_base_
 		run_script 'appname_to_baseappname_into' _afri_base_ "${_afri_app_}"
-		local _afri_main_yml_="${TEMPLATES_FOLDER}/${_afri_base_}/${_afri_base_}.yml"
-		local _afri_arch_yml_="${TEMPLATES_FOLDER}/${_afri_base_}/${_afri_base_}.${ARCH}.yml"
+		local _afri_folder_
+		run_script 'app_template_folder_into' _afri_folder_ "${_afri_base_}"
+		local _afri_main_yml_="${_afri_folder_}/${_afri_base_}.yml"
+		local _afri_arch_yml_="${_afri_folder_}/${_afri_base_}.${ARCH}.yml"
 		if [[ -f ${_afri_main_yml_} && -f ${_afri_arch_yml_} ]]; then
 			_afri_out_+=("${_afri_app_}")
 		fi

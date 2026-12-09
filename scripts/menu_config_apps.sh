@@ -18,6 +18,8 @@ menu_config_apps() {
 			run_script 'app_description_into' AppDescription "${AppName}"
 			if run_script 'app_is_user_defined' "${AppName}"; then
 				AppOptions+=("${AppName}" "{{|ListAppUserDefined|}}${AppDescription}")
+			elif run_script 'app_is_user_template' "${AppName}"; then
+				AppOptions+=("${AppName}" "{{|ListAppUserTemplate|}}${AppDescription}")
 			else
 				AppOptions+=("${AppName}" "{{|ListApp|}}${AppDescription}")
 			fi

@@ -46,12 +46,17 @@ update_templates() {
 	fi
 
 	if [[ -z ${FORCE-} && ${CurrentVersion} == "${RemoteVersion}" ]]; then
+		# Names the branch only when the target is one, not a tag or commit.
+		local UpToDate="{{|ApplicationName|}}${TargetName}{{[-]}} is already up to date."
+		if templates_branch_exists "${Branch}"; then
+			UpToDate="{{|ApplicationName|}}${TargetName}{{[-]}} is already up to date on branch '{{|Branch|}}${Branch}{{[-]}}'."
+		fi
 		#shellcheck disable=SC2034 # (warning): PipePID is passed by name to tui_pipe_open/close via nameref and appears unused to shellcheck.
 		local -i PipeFD PipePID
 		tui_pipe_open PipeFD PipePID "{{|TitleWarning|}}${Title}" "{{|CommandLine|}} ${APPLICATION_COMMAND} --update-templates $*"
 		{
 			notice \
-				"{{|ApplicationName|}}${TargetName}{{[-]}} is already up to date on branch '{{|Branch|}}${Branch}{{[-]}}'." \
+				"${UpToDate}" \
 				"Current version is '{{|Version|}}${CurrentVersion}{{[-]}}'" || true
 		} >&${PipeFD} 2>&1
 		tui_pipe_close PipeFD PipePID
@@ -116,6 +121,7 @@ commands_update_templates() {
 	local UpdatedVersion
 	templates_version_into UpdatedVersion
 	notice "Updated ${TargetName} to '{{|Version|}}${UpdatedVersion}{{[-]}}'"
+	run_script 'app_template_reference_sync'
 
 	# Resync per-app env files against the (possibly changed) templates.
 	# needs_env_update's template-dependency check makes this a no-op for
@@ -123,7 +129,10 @@ commands_update_templates() {
 	# though, nothing ever re-checks after a templates update, so an
 	# edited default/comment/ordering would sit unnoticed until the user
 	# happened to trigger env_update some other way (or reset_needs).
-	run_script 'env_update' || true
+	# Skipped before .env exists, so env_create still sees a new install.
+	if [[ -f ${COMPOSE_ENV} ]]; then
+		run_script 'env_update' || true
+	fi
 }
 
 test_update_templates() {

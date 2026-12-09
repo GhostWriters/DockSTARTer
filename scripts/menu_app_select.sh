@@ -24,10 +24,12 @@ declare DialogGaugeText FullDialogGaugeText ExpandedDialogGaugeText
 declare -i ProgressSteps ProgressStepNumber
 
 declare GaugePipe ProgressLog
-declare -i GaugePipe_fd ProgressLog_fd=0
+declare -i GaugePipe_fd=0 ProgressLog_fd=0
 declare -i Dialog_PID=0
 
 menu_app_select() {
+	# "menu" when opened from a menu: adds Cancel to return to it
+	local Caller=${1-}
 	local -a ProcessInfo
 
 	local FindAddedApps='Detecting installed applications'
@@ -129,6 +131,8 @@ menu_app_select() {
 			run_script 'appname_to_instancename_into' _mas_instance_ "${AppName}"
 			if [[ -n ${_mas_instance_} ]]; then
 				AppColor="{{|ListAppUserDefined|}}"
+			elif run_script 'app_is_user_template' "${AppName}"; then
+				AppColor="{{|ListAppUserTemplate|}}"
 			fi
 			if [[ ${AppName} =~ ^(${AddedAppsRegex})$ ]]; then
 				AppList+=("${AppName}" "${AppColor}${AppDescription}" "on")
@@ -141,107 +145,129 @@ menu_app_select() {
 	} &> "${ProgressLog}"
 	close_gauge
 
-	local -i SelectedAppsDialogButtonPressed
-	local -a SelectedApps=()
-	if [[ ${CI-} == true ]]; then
-		SelectedAppsDialogButtonPressed=${DIALOG_CANCEL}
-	else
-		set_screen_size
-		local SelectAppsDialogText="{{[-]}}Choose which apps you would like to install:\n Use {{|KeyCap|}}[up]{{[-]}}, {{|KeyCap|}}[down]{{[-]}}, and {{|KeyCap|}}[space]{{[-]}} to select apps, and {{|KeyCap|}}[tab]{{[-]}} to switch to the buttons at the bottom."
-		local -a SelectedAppsDialog=(
-			"${Title}"
-			"${SelectAppsDialogText}"
-			--maximized
-			--ok-label:Done
-			--cancel-label:Cancel
-			--separate-output
-			"${AppList[@]}"
-		)
-		SelectedAppsDialogButtonPressed=0
-		tui_checklist_into_array SelectedApps "${SelectedAppsDialog[@]}" || SelectedAppsDialogButtonPressed=$?
-	fi
-	case ${DIALOG_BUTTONS[SelectedAppsDialogButtonPressed]-} in
-		OK)
-			local -a AppsToAdd AppsToRemove
-			local RemoveCommand="${APPLICATION_COMMAND} --remove"
-			local AddCommand="${APPLICATION_COMMAND} --add"
-			readarray -t AppsToRemove < <(
-				printf '%s\n' "${AddedApps[@]}" "${SelectedApps[@]}" "${SelectedApps[@]}" |
-					sort -f |
-					uniq -u
+	while true; do
+		local -i SelectedAppsDialogButtonPressed
+		local -a SelectedApps=()
+		if [[ ${CI-} == true ]]; then
+			SelectedAppsDialogButtonPressed=${DIALOG_CANCEL}
+		else
+			set_screen_size
+			local -a ExitButtons=(--exit-only)
+			if [[ ${Caller} == menu ]]; then
+				ExitButtons=(--cancel-label:Cancel --exit-button)
+			fi
+			# Arrow keys show as glyphs when line drawing is on and the terminal is UTF-8.
+			local LineCharacters='' UpKey='up' DownKey='down'
+			run_script 'config_get_into' LineCharacters 'ui.line_characters' || true
+			if is_true "${LineCharacters}" && [[ -n ${TUI_CTYPE-} ]]; then
+				UpKey='↑'
+				DownKey='↓'
+			fi
+			local SelectAppsDialogText="{{[-]}}Choose which apps you would like to install:\n Use {{|KeyCap|}}[${UpKey}]{{[-]}}, {{|KeyCap|}}[${DownKey}]{{[-]}}, and {{|KeyCap|}}[space]{{[-]}} to select apps, and {{|KeyCap|}}[tab]{{[-]}} to switch to the buttons at the bottom."
+			local -a SelectedAppsDialog=(
+				"${Title}"
+				"${SelectAppsDialogText}"
+				--maximized
+				--ok-label:Done
+				"${ExitButtons[@]}"
+				--separate-output
+				"${AppList[@]}"
 			)
-			readarray -t AppsToAdd < <(
-				printf '%s\n' "${AddedApps[@]}" "${AddedApps[@]}" "${SelectedApps[@]}" |
-					sort -f |
-					uniq -u
-			)
-			if [[ -n ${AppsToAdd[*]-} || -n ${AppsToRemove[*]-} ]]; then
-				ProgressInfo=()
-				if [[ -n ${AppsToRemove[*]-} ]]; then
-					ProgressInfo+=(
-						"Removing applications" "${RemoveCommand}" "${AppsToRemove[*]}"
-						"" "" ""
-					)
-				fi
-				if [[ -n ${AppsToAdd[*]-} ]]; then
-					ProgressInfo+=(
-						"Adding applications" "${AddCommand}" "${AppsToAdd[*]}"
-						"" "" ""
-					)
-				fi
-				ProgressInfo+=("${UpdateVars}" "" "")
-				ProgressSteps=0
-				init_gauge "Enabling Selected Applications" "${ProgressInfo[@]}"
-				{
-					run_script 'env_backup'
+			SelectedAppsDialogButtonPressed=0
+			tui_checklist_into_array SelectedApps "${SelectedAppsDialog[@]}" || SelectedAppsDialogButtonPressed=$?
+		fi
+		case ${DIALOG_BUTTONS[SelectedAppsDialogButtonPressed]-} in
+			OK)
+				local -a AppsToAdd AppsToRemove
+				local RemoveCommand="${APPLICATION_COMMAND} --remove"
+				local AddCommand="${APPLICATION_COMMAND} --add"
+				readarray -t AppsToRemove < <(
+					printf '%s\n' "${AddedApps[@]}" "${SelectedApps[@]}" "${SelectedApps[@]}" |
+						sort -f |
+						uniq -u
+				)
+				readarray -t AppsToAdd < <(
+					printf '%s\n' "${AddedApps[@]}" "${AddedApps[@]}" "${SelectedApps[@]}" |
+						sort -f |
+						uniq -u
+				)
+				if [[ -n ${AppsToAdd[*]-} || -n ${AppsToRemove[*]-} ]]; then
+					ProgressInfo=()
 					if [[ -n ${AppsToRemove[*]-} ]]; then
-						ProgressSteps=${#AppsToRemove[@]}
-						ProgressStepNumber=0
-						update_gauge 0 "${RemoveApps}" "_Waiting_" "_InProgress_"
-						update_gauge 0 "${RemoveCommand}" "_Waiting_" "_InProgress_"
-						notice "Removing variables for deselected apps."
-						for AppName in "${AppsToRemove[@]}"; do
-							update_gauge 0 "${AppName}" "_Waiting_" "_InProgress_"
-							run_script 'appvars_purge' "${AppName}"
-							update_gauge 1 "${AppName}" "_InProgress_" "_Completed_"
-						done
-						update_gauge 0 "${RemoveCommand}" "_InProgress_" "_Completed_"
-						update_gauge 0 "${RemoveApps}" "_InProgress_" "_Completed_"
+						ProgressInfo+=(
+							"Removing applications" "${RemoveCommand}" "${AppsToRemove[*]}"
+							"" "" ""
+						)
 					fi
 					if [[ -n ${AppsToAdd[*]-} ]]; then
-						ProgressSteps=${#AppsToAdd[@]}
-						ProgressStepNumber=0
-						update_gauge 0 "${AddApps}" "_Waiting_" "_InProgress_"
-						update_gauge 0 "${AddCommand}" "_Waiting_" "_InProgress_"
-						notice "Creating variables for selected apps."
-						for AppName in "${AppsToAdd[@]}"; do
-							update_gauge 0 "${AppName}" "_Waiting_" "_InProgress_"
-							run_script 'appvars_create' "${AppName}"
-							run_script 'appvars_sanitize' "${AppName}"
-							update_gauge 1 "${AppName}" "_InProgress_" "_Completed_"
-						done
-						update_gauge 0 "${AddCommand}" "_InProgress_" "_Completed_"
-						update_gauge 0 "${AddApps}" "_InProgress_" "_Completed_"
+						ProgressInfo+=(
+							"Adding applications" "${AddCommand}" "${AppsToAdd[*]}"
+							"" "" ""
+						)
 					fi
-					ProgressSteps=1
-					ProgressStepNumber=0
-					update_gauge 0 "${UpdateVars}" "_Waiting_" "_InProgress_"
-					notice "Updating variable files"
-					run_script 'env_update'
-					update_gauge 1 "${UpdateVars}" "_InProgress_" "_Completed_"
-				} &> "${ProgressLog}"
-			fi
-			sleep "${DIALOGTIMEOUT}"
-			close_gauge
-			return 0
-			;;
-		CANCEL | ESC)
-			return 1
-			;;
-		*)
-			invalid_tui_button ${SelectedAppsDialogButtonPressed}
-			;;
-	esac
+					ProgressInfo+=("${UpdateVars}" "" "")
+					ProgressSteps=0
+					init_gauge "Enabling Selected Applications" "${ProgressInfo[@]}"
+					{
+						run_script 'env_backup'
+						if [[ -n ${AppsToRemove[*]-} ]]; then
+							ProgressSteps=${#AppsToRemove[@]}
+							ProgressStepNumber=0
+							update_gauge 0 "${RemoveApps}" "_Waiting_" "_InProgress_"
+							update_gauge 0 "${RemoveCommand}" "_Waiting_" "_InProgress_"
+							notice "Removing variables for deselected apps."
+							for AppName in "${AppsToRemove[@]}"; do
+								update_gauge 0 "${AppName}" "_Waiting_" "_InProgress_"
+								run_script 'appvars_purge' "${AppName}"
+								update_gauge 1 "${AppName}" "_InProgress_" "_Completed_"
+							done
+							update_gauge 0 "${RemoveCommand}" "_InProgress_" "_Completed_"
+							update_gauge 0 "${RemoveApps}" "_InProgress_" "_Completed_"
+						fi
+						if [[ -n ${AppsToAdd[*]-} ]]; then
+							ProgressSteps=${#AppsToAdd[@]}
+							ProgressStepNumber=0
+							update_gauge 0 "${AddApps}" "_Waiting_" "_InProgress_"
+							update_gauge 0 "${AddCommand}" "_Waiting_" "_InProgress_"
+							notice "Creating variables for selected apps."
+							for AppName in "${AppsToAdd[@]}"; do
+								update_gauge 0 "${AppName}" "_Waiting_" "_InProgress_"
+								run_script 'appvars_create' "${AppName}"
+								run_script 'appvars_sanitize' "${AppName}"
+								update_gauge 1 "${AppName}" "_InProgress_" "_Completed_"
+							done
+							update_gauge 0 "${AddCommand}" "_InProgress_" "_Completed_"
+							update_gauge 0 "${AddApps}" "_InProgress_" "_Completed_"
+						fi
+						ProgressSteps=1
+						ProgressStepNumber=0
+						update_gauge 0 "${UpdateVars}" "_Waiting_" "_InProgress_"
+						notice "Updating variable files"
+						run_script 'env_update'
+						update_gauge 1 "${UpdateVars}" "_InProgress_" "_Completed_"
+					} &> "${ProgressLog}"
+					sleep "${DIALOGTIMEOUT}"
+					close_gauge
+				fi
+				return 0
+				;;
+			CANCEL)
+				return 1
+				;;
+			ESC)
+				if [[ ${Caller} == menu ]]; then
+					return 1
+				fi
+				run_script 'menu_exit'
+				;;
+			EXIT)
+				run_script 'menu_exit'
+				;;
+			*)
+				invalid_tui_button ${SelectedAppsDialogButtonPressed}
+				;;
+		esac
+	done
 }
 
 dialog_show_gauge() {
@@ -310,7 +336,10 @@ dialog_show_gauge() {
 	for index in "${!DialogOptions[@]}"; do
 		resolve_styles_into DialogOptions["${index}"] DC "${DialogOptions["${index}"]}"
 	done
-	"${DIALOG}" "${DialogOptions[@]}" < "${GaugePipe}" &
+	# tui_exec's settings, inline: a backgrounded function runs in its own bash
+	# (DS1's traps keep bash from replacing itself), so $! would not be dialog's
+	# and dialog_close_gauge would leave the gauge running, reading the keyboard.
+	LC_ALL='' LANG=C LC_CTYPE="${TUI_CTYPE:-C}" "${DIALOG}" "${DialogOptions[@]}" < "${GaugePipe}" &
 	Dialog_PID=$!
 }
 whiptail_show_gauge() {
@@ -326,11 +355,22 @@ show_gauge() {
 }
 
 dialog_close_gauge() {
-	kill -SIGTERM "${Dialog_PID}" &> /dev/null || true
-	wait "${Dialog_PID}" &> /dev/null || true
-	exec {GaugePipe_fd}>&- &> /dev/null || true
+	# Skip steps with nothing open: PID 0 would signal the process group and fd 0 is stdin
+	if [[ ${Dialog_PID} -gt 0 ]]; then
+		kill -SIGTERM "${Dialog_PID}" &> /dev/null || true
+		wait "${Dialog_PID}" &> /dev/null || true
+		Dialog_PID=0
+	fi
+	# Braces keep the redirect off the shell: a bare exec would apply it to the shell's own stdout and stderr
+	if [[ ${GaugePipe_fd} -gt 0 ]]; then
+		{ exec {GaugePipe_fd}>&-; } 2> /dev/null || true
+		GaugePipe_fd=0
+	fi
 	rm "${GaugePipe}" &> /dev/null || true
-	exec {ProgressLog_fd}>&- &> /dev/null || true
+	if [[ ${ProgressLog_fd} -gt 0 ]]; then
+		{ exec {ProgressLog_fd}>&-; } 2> /dev/null || true
+		ProgressLog_fd=0
+	fi
 	rm "${ProgressLog}" &> /dev/null || true
 }
 whiptail_close_gauge() {

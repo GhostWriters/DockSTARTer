@@ -28,6 +28,9 @@ needs_yml_merge() {
 	fi
 	# Sentinel file for YML merge (use docker-compose.yml marker as reference)
 	local SentinelFile="${timestamps_folder}/docker-compose.yml"
+	if [[ -f ${SentinelFile} ]] && user_apps_folders_changed "${SentinelFile}"; then
+		return 0
+	fi
 
 	local -a EnabledApps
 	run_script 'app_list_enabled_into_array' EnabledApps
@@ -44,7 +47,8 @@ needs_yml_merge() {
 		if [[ -f ${SentinelFile} ]]; then
 			local baseappname
 			run_script 'appname_to_baseappname_into' baseappname "${appname}"
-			local AppTemplateDir="${TEMPLATES_FOLDER:?}/${baseappname}"
+			local AppTemplateDir
+			run_script 'app_template_folder_into' AppTemplateDir "${baseappname}"
 			if [[ -d ${AppTemplateDir} ]]; then
 				if [[ -n $(find "${AppTemplateDir}" -newer "${SentinelFile}" -print -quit) ]]; then
 					return 0

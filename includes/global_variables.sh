@@ -2,6 +2,37 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
+# The user's character set, saved before LC_ALL=C below when it's UTF-8, for
+# tui_exec. Only an installed locale is used (ssh can pass along one the host
+# lacks), falling back to C.UTF-8. Kept when already set, so a re-run of DS1
+# doesn't lose it.
+if [[ -z ${TUI_CTYPE+x} ]]; then
+	declare -gx TUI_CTYPE=''
+	_user_ctype_=${LC_ALL:-${LC_CTYPE:-${LANG:-}}}
+	if [[ ${_user_ctype_,,} =~ utf-?8 ]]; then
+		if command -v locale &> /dev/null; then
+			_installed_locales_=$(locale -a 2> /dev/null || true)
+			_installed_locales_=${_installed_locales_,,}
+			_installed_locales_=${_installed_locales_//-/}
+			for _try_ctype_ in "${_user_ctype_}" C.UTF-8; do
+				_try_name_=${_try_ctype_,,}
+				if [[ $'
+'${_installed_locales_}$'
+' == *$'
+'${_try_name_//-/}$'
+'* ]]; then
+					TUI_CTYPE=${_try_ctype_}
+					break
+				fi
+			done
+			unset _installed_locales_ _try_ctype_ _try_name_
+		else
+			TUI_CTYPE=${_user_ctype_}
+		fi
+	fi
+	unset _user_ctype_
+fi
+
 declare -gx LC_ALL=C
 
 # Environment Information
@@ -22,7 +53,6 @@ declare -rgx TEMPLATES_FOLDER_NAME=".apps"
 declare -rgx INSTANCES_FOLDER_NAME="instances"
 declare -rgx TIMESTAMPS_FOLDER_NAME="timestamps"
 declare -rgx TEMP_FOLDER_NAME="temp"
-declare -rgx COMPOSE_ENV_DEFAULT_FILE_NAME=".env.example"
 declare -rgx APPLICATION_INI_NAME="${APPLICATION_NAME,,}.ini"
 declare -rgx APPLICATION_TOML_NAME="${APPLICATION_NAME,,}.toml"
 declare -rgx THEME_FILE_NAME="theme.toml"
@@ -96,7 +126,10 @@ declare -gx APPLICATION_TOML_FILE="${APPLICATION_CONFIG_FOLDER}/${APPLICATION_TO
 
 declare -gx DEFAULTS_FOLDER="${APPLICATION_ASSETS_FOLDER}/${DEFAULTS_FOLDER_NAME}"
 declare -gx DEFAULT_TOML_FILE="${DEFAULTS_FOLDER}/${APPLICATION_TOML_NAME}"
-declare -gx COMPOSE_ENV_DEFAULT_FILE="${DEFAULTS_FOLDER}/${COMPOSE_ENV_DEFAULT_FILE_NAME}"
+# Lives in the DockSTARTer-Templates repo root (fetched/cached the same way
+# as every per-app template), not as a local embedded asset -- keeps DS1 and
+# DockSTARTer2 reading the exact same file instead of two separate copies.
+declare -gx COMPOSE_ENV_DEFAULT_FILE="${TEMPLATES_PARENT_FOLDER}/.env"
 
 declare -gx THEME_FOLDER="${APPLICATION_ASSETS_FOLDER}/${THEME_FOLDER_NAME}"
 
@@ -105,6 +138,9 @@ declare -gx CONFIG_FOLDER
 declare -gx LITERAL_COMPOSE_FOLDER
 declare -gx LITERAL_CONFIG_FOLDER
 declare -gx APP_ENV_FOLDER
+declare -gx USER_APPS_FOLDER
+# Base app name -> resolved template folder (see app_template_folder_into)
+declare -gA APP_TEMPLATE_FOLDER_CACHE=()
 
 set_global_variables() {
 	if [[ -z ${LITERAL_CONFIG_FOLDER} ]]; then
@@ -143,4 +179,8 @@ set_global_variables() {
 	declare -gx COMPOSE_OVERRIDE="${COMPOSE_FOLDER}/${COMPOSE_OVERRIDE_NAME}"
 	declare -gx COMPOSE_ENV="${COMPOSE_FOLDER}/.env"
 	declare -gx APP_ENV_FOLDER="${COMPOSE_FOLDER}/${APP_ENV_FOLDER_NAME}"
+	# User app templates, shared with DockSTARTer2
+	declare -gx USER_APPS_FOLDER="${COMPOSE_FOLDER}/user/apps"
+	# shellcheck disable=SC2034 # (warning): APP_TEMPLATE_FOLDER_CACHE is read by app_template_folder_into.
+	APP_TEMPLATE_FOLDER_CACHE=()
 }

@@ -9,20 +9,22 @@ app_status() {
 	for APPNAME in "${AppList[@]}"; do
 		local AppName
 		run_script 'app_nicename_into' AppName "${APPNAME}"
+		local StyledAppName
+		run_script 'app_styled_name_into' StyledAppName "${APPNAME}" "${AppName}"
 		if run_script 'app_is_referenced' "${AppName}"; then
 			if run_script 'app_is_added' "${AppName}"; then
 				if run_script 'app_is_enabled' "${AppName}"; then
-					resolve_strings C "{{|App|}}${AppName}{{[-]}} is enabled."
+					resolve_strings C "${StyledAppName} is enabled."
 				else
-					resolve_strings C "{{|App|}}${AppName}{{[-]}} is disabled."
+					resolve_strings C "${StyledAppName} is disabled."
 				fi
 			else
-				resolve_strings C "{{|App|}}${AppName}{{[-]}} is referenced."
+				resolve_strings C "${StyledAppName} is referenced."
 			fi
 		elif run_script 'app_is_builtin' "${AppName}"; then
-			resolve_strings C "{{|App|}}${AppName}{{[-]}} is not added."
+			resolve_strings C "${StyledAppName} is not added."
 		else
-			resolve_strings C "{{|App|}}${AppName}{{[-]}} does not exist."
+			resolve_strings C "${StyledAppName} does not exist."
 		fi
 	done
 }

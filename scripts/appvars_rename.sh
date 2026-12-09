@@ -10,10 +10,16 @@ appvars_rename() {
 	local FROMAPP=${1-}
 	local TOAPP=${2-}
 	if run_script 'app_is_enabled' "${FROMAPP}" && ! run_script 'app_is_enabled' "${TOAPP}"; then
-		notice "Migrating from '{{|App|}}${FROMAPP^^}{{[-]}}' to '{{|App|}}${TOAPP^^}{{[-]}}'."
+		# Only the opening style tags: the names below appear in several forms
+		local FromStyle ToStyle
+		run_script 'app_styled_name_into' FromStyle "${FROMAPP}" ""
+		run_script 'app_styled_name_into' ToStyle "${TOAPP}" ""
+		FromStyle="${FromStyle%"{{[-]}}"}"
+		ToStyle="${ToStyle%"{{[-]}}"}"
+		notice "Migrating from '${FromStyle}${FROMAPP^^}{{[-]}}' to '${ToStyle}${TOAPP^^}{{[-]}}'."
 		docker stop "${FROMAPP,,}" ||
 			warn \
-				"Failed to stop '{{|App|}}${FROMAPP,,}{{[-]}}' container." \
+				"Failed to stop '${FromStyle}${FROMAPP,,}{{[-]}}' container." \
 				"Failing command: {{|FailingCommand|}}docker stop ${FROMAPP,,}"
 		notice "Moving config folder."
 		local DOCKER_VOLUME_CONFIG
@@ -25,10 +31,10 @@ appvars_rename() {
 		notice "Migrating vars."
 		${SED} -i "s/^\s*${FROMAPP^^}__/${TOAPP^^}__/" "${COMPOSE_ENV}" ||
 			fatal \
-				"Failed to migrate vars from '{{|App|}}${FROMAPP^^}__{{[-]}}' to '{{|App|}}${TOAPP^^}__{{[-]}}'" \
+				"Failed to migrate vars from '${FromStyle}${FROMAPP^^}__{{[-]}}' to '${ToStyle}${TOAPP^^}__{{[-]}}'" \
 				"Failing command: {{|FailingCommand|}}${SED} -i \"s/^\\s*${FROMAPP^^}__/${TOAPP^^}__/\" \"${COMPOSE_ENV}\""
 		run_script 'appvars_create' "${TOAPP^^}"
-		notice "Completed migrating from '{{|App|}}${FROMAPP^^}{{[-]}}' to '{{|App|}}${TOAPP^^}{{[-]}}'. Run '{{|UserCommand|}}${APPLICATION_COMMAND} -c{{[-]}}' to create the new container."
+		notice "Completed migrating from '${FromStyle}${FROMAPP^^}{{[-]}}' to '${ToStyle}${TOAPP^^}{{[-]}}'. Run '{{|UserCommand|}}${APPLICATION_COMMAND} -c{{[-]}}' to create the new container."
 	fi
 }
 

@@ -8,6 +8,7 @@ env_format_lines() {
 	local CurrentEnvFile=${1-}
 	local DefaultEnvFile=${2-}
 	local APPNAME=${3-}
+	local FileLabel=${4-}
 	APPNAME=${APPNAME^^}
 
 	local GlobalVarsHeading="Global Variables"
@@ -24,6 +25,18 @@ env_format_lines() {
 	local AppDescription=''
 	local AppIsUserDefined=''
 	local -a FormattedEnvLines=()
+	# FileLabel, when set, is a single standalone line placed above whatever
+	# heading block follows (unconditionally -- the global .env case has no
+	# app heading of its own, but still gets this line) -- the file's own
+	# full path, shown on every file (global .env and every app's
+	# .env.app.*, not gated on a multi-service app having more than one), so
+	# it's always clear which file this is even when read outside DS
+	# (a direct edit, or a backed-up copy found later).
+	# env_update inserts a "Last written:" line after it when it writes the file.
+	if [[ -n ${FileLabel} ]]; then
+		FormattedEnvLines+=("### File:         ${FileLabel}")
+		FormattedEnvLines+=("")
+	fi
 	if [[ -n ${APPNAME-} ]]; then
 		# APPNAME is specified and added, output main app heading
 		if run_script 'app_is_user_defined' "${APPNAME}"; then
@@ -49,6 +62,53 @@ env_format_lines() {
 			local trimmed="${line%"${line##*[![:space:]]}"}"
 			FormattedEnvLines+=("###${trimmed:+ ${trimmed}}")
 		done
+
+		# The template's var file is the default file's name with the instance
+		# name put back to the base app's (".env.app.radarr__4k" is from
+		# ".env.app.radarr").
+		local VarFile=''
+		if [[ -n ${DefaultEnvFile} ]]; then
+			local BaseAppName
+			run_script 'appname_to_baseappname_into' BaseAppName "${APPNAME}"
+			VarFile="${DefaultEnvFile##*/}"
+			VarFile="${VarFile/"${APPNAME,,}"/"${BaseAppName,,}"}"
+		fi
+
+		# The image each image source runs, and which one is picked: from the
+		# lines being formatted (unsaved .env edits) when they hold the
+		# variable, else the saved .env. A per-service file (".env.app.*___postgres")
+		# shows only its own service.
+		if [[ ${AppIsUserDefined} != Y ]]; then
+			local SourceFile="${COMPOSE_ENV}" CurrentLine
+			for CurrentLine in "${CurrentEnvLines[@]-}"; do
+				if [[ ${CurrentLine} =~ ^[[:space:]]*${APPNAME}__IMAGE_SOURCE[[:space:]]*= ]]; then
+					SourceFile="${CurrentEnvFile}"
+					break
+				fi
+			done
+			local ImageSource ImageService=''
+			run_script 'app_image_source_into' ImageSource "${APPNAME}" "${SourceFile}"
+			if [[ ${VarFile} == *___?* ]]; then
+				ImageService="${APPNAME,,}-${VarFile#*___}"
+				ImageService="${ImageService,,}"
+			fi
+			local -a ImageLines=()
+			run_script 'app_image_header_lines_into_array' ImageLines "${APPNAME}" "${ImageSource}" "${ImageService}"
+			if [[ ${#ImageLines[@]} -gt 0 ]]; then
+				FormattedEnvLines+=("${ImageLines[@]}")
+				FormattedEnvLines+=("###")
+			fi
+		fi
+
+		# When the app's template and this file's template last changed.
+		if [[ ${AppIsUserDefined} != Y && -n ${DefaultEnvFile} ]]; then
+			local -a TimestampLines=()
+			run_script 'app_template_timestamp_lines_into_array' TimestampLines "${APPNAME}" "${VarFile}"
+			if [[ -n ${TimestampLines[*]-} ]]; then
+				FormattedEnvLines+=("${TimestampLines[@]}")
+				FormattedEnvLines+=("###")
+			fi
+		fi
 	fi
 	if [[ -n ${DefaultEnvFile} && -f ${DefaultEnvFile} ]]; then
 		# Default file is specified and exists, add the contents verbatim
@@ -147,6 +207,46 @@ _add_line() {
 }
 
 test_env_format_lines() {
-	#run_script 'env_format_lines' WATCHTOWER
-	warn "CI does not test env_format_lines."
+	local CurrentEnvFile DefaultEnvFile
+	CurrentEnvFile=$(mktemp -t "${APPLICATION_NAME}.${FUNCNAME[0]}.CurrentEnvFile.XXXXXXXXXX")
+	DefaultEnvFile=$(mktemp -t "${APPLICATION_NAME}.${FUNCNAME[0]}.DefaultEnvFile.XXXXXXXXXX")
+	printf 'ALLOW_CORS=1\n' > "${CurrentEnvFile}"
+
+	notice "Without a FileLabel (existing behavior, unchanged):"
+	run_script 'env_format_lines' "${CurrentEnvFile}" "${DefaultEnvFile}" "WATCHTOWER" | while IFS= read -r line; do notice "[${line}]"; done
+
+	notice "With a FileLabel (standalone line above the unchanged heading block):"
+	local -a Result
+	readarray -t Result < <(run_script 'env_format_lines' "${CurrentEnvFile}" "${DefaultEnvFile}" "WATCHTOWER" ".env.app.watchtower-database")
+	printf '[%s]\n' "${Result[@]}" | while IFS= read -r line; do notice "${line}"; done
+
+	local -i result=0
+	if [[ ${Result[0]} != "### File:         .env.app.watchtower-database" ]]; then
+		error "Expected first line to be the File line, got [${Result[0]}]"
+		result=1
+	fi
+	if [[ ${Result[1]-UNSET} != "" ]]; then
+		error "Expected second line to be blank, got [${Result[1]-UNSET}]"
+		result=1
+	fi
+	if [[ ${Result[2]} != "###" ]]; then
+		error "Expected third line to start the unchanged heading block ('###'), got [${Result[2]}]"
+		result=1
+	fi
+
+	notice "With a FileLabel and no APPNAME (global .env case, no app heading):"
+	local -a GlobalResult
+	readarray -t GlobalResult < <(run_script 'env_format_lines' "${CurrentEnvFile}" "${DefaultEnvFile}" "" "/home/user/.config/compose/.env")
+	printf '[%s]\n' "${GlobalResult[@]}" | while IFS= read -r line; do notice "${line}"; done
+	if [[ ${GlobalResult[0]} != "### File:         /home/user/.config/compose/.env" ]]; then
+		error "Expected first line to be the File line even with no APPNAME, got [${GlobalResult[0]}]"
+		result=1
+	fi
+	if [[ ${GlobalResult[1]-UNSET} != "" ]]; then
+		error "Expected second line to be blank, got [${GlobalResult[1]-UNSET}]"
+		result=1
+	fi
+
+	rm -f "${CurrentEnvFile}" "${DefaultEnvFile}"
+	return ${result}
 }

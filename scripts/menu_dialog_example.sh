@@ -38,7 +38,14 @@ menu_dialog_example() {
 	DialogText+="Final Heading: {{|HeadingValue|}}AppName{{[-]}}"
 	DialogText+=" {{|HeadingTag|}}[*HeadingTag*]{{[-]}} {{|HeadingTag|}}(HeadingTag){{[-]}}\n"
 	DialogText+="\n"
-	DialogText+="     Key Caps: {{|KeyCap|}}[up]{{[-]}} {{|KeyCap|}}[down]{{[-]}} {{|KeyCap|}}[left]{{[-]}} {{|KeyCap|}}[right]{{[-]}}\n"
+	# Arrow keys show as glyphs when line drawing is on and the terminal is UTF-8.
+	local LineCharacters=''
+	local -a ArrowKeys=(up down left right)
+	run_script 'config_get_into' LineCharacters 'ui.line_characters' || true
+	if is_true "${LineCharacters}" && [[ -n ${TUI_CTYPE-} ]]; then
+		ArrowKeys=('↑' '↓' '←' '→')
+	fi
+	DialogText+="     Key Caps: {{|KeyCap|}}[${ArrowKeys[0]}]{{[-]}} {{|KeyCap|}}[${ArrowKeys[1]}]{{[-]}} {{|KeyCap|}}[${ArrowKeys[2]}]{{[-]}} {{|KeyCap|}}[${ArrowKeys[3]}]{{[-]}}\n"
 	DialogText+="\n"
 	DialogText+="Normal text\n"
 	DialogText+="{{|Highlight|}}Highlighted text{{[-]}}\n"
@@ -49,6 +56,7 @@ menu_dialog_example() {
 	local -a DialogOptions=(
 		"" "" "${Helpline}"
 		"BuiltInApp" "Built In App Description" "${Helpline}"
+		"UserTemplateApp" "{{|ListAppUserTemplate|}}User Template App Description" "${Helpline}"
 		"UserDefinedApp" "{{|ListAppUserDefined|}}User Defined App Description" "${Helpline}"
 		"" "" "${Helpline}"
 		"Variable File Heading" "{{|LineHeading|}}*** ${COMPOSE_ENV} ***" "${Helpline}"

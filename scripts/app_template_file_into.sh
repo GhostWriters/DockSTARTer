@@ -7,7 +7,9 @@ app_template_file_into() {
 	assert_nameref_is_string "${1}"
 	local -l _atfi_appname_="${2:-}"
 	local _atfi_template_="${3:-}"
-	_atfi_out_="${TEMPLATES_FOLDER}/${_atfi_appname_}/${_atfi_template_//"*"/"${_atfi_appname_}"}"
+	local _atfi_folder_
+	run_script 'app_template_folder_into' _atfi_folder_ "${_atfi_appname_}"
+	_atfi_out_="${_atfi_folder_}/${_atfi_template_//"*"/"${_atfi_appname_}"}"
 }
 
 test_app_template_file_into() {

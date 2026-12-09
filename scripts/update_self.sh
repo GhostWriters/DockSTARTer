@@ -49,12 +49,17 @@ update_self() {
 	fi
 
 	if [[ -z ${FORCE-} && ${CurrentVersion} == "${RemoteVersion}" ]]; then
+		# Names the branch only when the target is one, not a tag or commit.
+		local UpToDate="{{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} is already up to date."
+		if ds_branch_exists "${Branch}"; then
+			UpToDate="{{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} is already up to date on branch '{{|Branch|}}${Branch}{{[-]}}'."
+		fi
 		#shellcheck disable=SC2034 # (warning): PipePID is passed by name to tui_pipe_open/close via nameref and appears unused to shellcheck.
 		local -i PipeFD PipePID
 		tui_pipe_open PipeFD PipePID "{{|TitleWarning|}}${Title}" "{{|CommandLine|}} ${CommandLineText}"
 		{
 			notice \
-				"{{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} is already up to date on branch '{{|Branch|}}${Branch}{{[-]}}'." \
+				"${UpToDate}" \
 				"Current version is '{{|Version|}}${CurrentVersion}{{[-]}}'" || true
 		} >&${PipeFD} 2>&1
 		tui_pipe_close PipeFD PipePID
@@ -85,6 +90,8 @@ update_self() {
 	local CommandNotice
 	CommandNotice="exec $(printf '%q ' "${CommandArray[@]}" | xargs)"
 	notice "Running: {{|RunningCommand|}}${CommandNotice}{{[-]}}"
+
+	flush_logs
 	exec "${CommandArray[@]}"
 	exit
 }

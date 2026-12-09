@@ -33,6 +33,9 @@ needs_appvars_create() {
 		if [[ ! -f ${SentinelFile} ]]; then
 			return 0
 		fi
+		if user_apps_folders_changed "${SentinelFile}"; then
+			return 0
+		fi
 
 		for AppName in "${AddedApps[@]-}"; do
 			local -l appname=${AppName}
@@ -44,7 +47,8 @@ needs_appvars_create() {
 
 			local baseappname
 			run_script 'appname_to_baseappname_into' baseappname "${appname}"
-			local AppTemplateDir="${TEMPLATES_FOLDER:?}/${baseappname}"
+			local AppTemplateDir
+			run_script 'app_template_folder_into' AppTemplateDir "${baseappname}"
 			if [[ -d ${AppTemplateDir} ]]; then
 				if [[ -n $(find "${AppTemplateDir}" -newer "${SentinelFile}" -print -quit) ]]; then
 					return 0
@@ -69,7 +73,8 @@ needs_appvars_create() {
 
 		local baseappname
 		run_script 'appname_to_baseappname_into' baseappname "${appname}"
-		local AppTemplateDir="${TEMPLATES_FOLDER:?}/${baseappname}"
+		local AppTemplateDir
+		run_script 'app_template_folder_into' AppTemplateDir "${baseappname}"
 
 		local GlobalSentinel="${timestamps_folder}/LastSynced"
 		local AppSentinel="${timestamps_folder}/LastSynced_${appname^^}"
@@ -81,6 +86,9 @@ needs_appvars_create() {
 		fi
 
 		if [[ ! -f ${NewestSentinel} ]]; then
+			return 0
+		fi
+		if user_apps_folders_changed "${NewestSentinel}"; then
 			return 0
 		fi
 

@@ -8,8 +8,10 @@ app_filter_runnable() {
 	for AppName in "${AppList[@]}"; do
 		local -l basename
 		run_script 'appname_to_baseappname_into' basename "${AppName}"
-		local main_yml="${TEMPLATES_FOLDER}/${basename}/${basename}.yml"
-		local arch_yml="${TEMPLATES_FOLDER}/${basename}/${basename}.${ARCH}.yml"
+		local folder
+		run_script 'app_template_folder_into' folder "${basename}"
+		local main_yml="${folder}/${basename}.yml"
+		local arch_yml="${folder}/${basename}.${ARCH}.yml"
 		if [[ -f ${main_yml} && -f ${arch_yml} ]]; then
 			echo "${AppName}"
 		fi

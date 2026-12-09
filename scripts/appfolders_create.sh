@@ -15,6 +15,8 @@ appfolders_create() {
 	local -l appname=${APPNAME}
 	local AppName
 	run_script 'app_nicename_into' AppName "${APPNAME}"
+	local StyledAppName
+	run_script 'app_styled_name_into' StyledAppName "${APPNAME}" "${AppName}"
 
 	local APP_FOLDERS_FILE
 	run_script 'app_instance_file_into' APP_FOLDERS_FILE "${appname}" "*.folders"
@@ -33,7 +35,7 @@ appfolders_create() {
 				fi
 			done
 			if [[ -n ${FoldersArray[*]-} ]]; then
-				notice "Creating config folders for '{{|App|}}${AppName}{{[-]}}'."
+				notice "Creating config folders for '${StyledAppName}'."
 				for Folder in "${FoldersArray[@]-}"; do
 					notice "Creating folder '{{|Folder|}}${Folder}{{[-]}}'"
 					mkdir -p "${Folder}" ||

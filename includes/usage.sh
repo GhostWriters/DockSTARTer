@@ -190,6 +190,31 @@ EOF
 	List all variables and values for the app(s) specified
 EOF
 			;;&
+		--env-appfiles | "")
+			Found=1
+			cat << EOF
+{{|UsageCommand|}}--env-appfiles{{[-]}} {{|UsageApp|}}<app>{{[-]}} [{{|UsageApp|}}<app>{{[-]}} ...]{{[-]}}
+	List all '{{|UsageFile|}}.env.app.*{{[-]}}' var files for the app(s) specified
+EOF
+			;;&
+		--app-template-extract | "")
+			Found=1
+			cat << EOF
+{{|UsageCommand|}}--app-template-extract{{[-]}} {{|UsageApp|}}<appname>{{[-]}} {{|UsageOption|}}user:<subfolder>{{[-]}}
+	Copy a bundled app template into the user app templates folder, where it takes
+	precedence over the bundled one while it exists. The optional subfolder only
+	organizes them; each of its levels gets a '{{|UsageFile|}}.d{{[-]}}' suffix. Add
+	{{|UsageOption|}}-f{{[-]}} or {{|UsageOption|}}--force{{[-]}} to replace an existing copy.
+EOF
+			;;&
+		--app-template-new | "")
+			Found=1
+			cat << EOF
+{{|UsageCommand|}}--app-template-new{{[-]}} {{|UsageApp|}}<appname>{{[-]}} {{|UsageOption|}}user:<subfolder>{{[-]}}
+	Create a new app template in the user app templates folder from the
+	'{{|UsageFile|}}.TEMPLATE{{[-]}}' reference. The optional subfolder works as above.
+EOF
+			;;&
 		--env-get | --env-get= | "")
 			Found=1
 			cat << EOF
@@ -450,6 +475,13 @@ EOF
 	Update {{|ApplicationName|}}${TEMPLATES_NAME}{{[-]}} to the latest commits from the current branch
 {{|UsageCommand|}}--update-templates{{[-]}} {{|UsageBranch|}}<TemplateRef>{{[-]}}
 	Update {{|ApplicationName|}}${TEMPLATES_NAME}{{[-]}} to the specified branch, tag, or commit
+EOF
+			;;&
+		-u | --uninstall | "")
+			Found=1
+			cat << EOF
+{{|UsageCommand|}}-u --uninstall{{[-]}}
+	Uninstall {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}}
 EOF
 			;;&
 		-V | --version | "")

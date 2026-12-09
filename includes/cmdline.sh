@@ -79,7 +79,8 @@ parse_arguments() {
 				--theme-shadows | --theme-no-shadows) ;&
 				--theme-scrollbar | --theme-no-scrollbar) ;&
 				--theme-lines | --theme-no-lines) ;&
-				--theme-borders | --theme-no-borders)
+				--theme-borders | --theme-no-borders) ;&
+				--uninstall)
 					CurrentCommand=("${OPTION}")
 					break
 					;;
@@ -175,6 +176,26 @@ parse_arguments() {
 					break
 					;;
 
+				# --command param [param]
+				--app-template-extract) ;&
+				--app-template-new)
+					if [[ ${OPTIND} -gt $# || ${!OPTIND} == "-"* ]]; then
+						cmdline_error \
+							"${OPTION}" \
+							"Command %c requires an app name." \
+							"${ParsedArgs[@]}" "${CurrentFlags[@]}" "${CurrentCommand[@]}" "${OPTION}"
+						exit 1
+					fi
+					CurrentCommand+=("${OPTION}" "${!OPTIND}")
+					OPTIND+=1
+					# Optional destination
+					if [[ ${OPTIND} -le $# && ${!OPTIND} != "-"* ]]; then
+						CurrentCommand+=("${!OPTIND}")
+						OPTIND+=1
+					fi
+					break
+					;;
+
 				# --command param [param] [param]
 				--theme-extract)
 					CurrentCommand+=("${OPTION}")
@@ -262,6 +283,7 @@ parse_arguments() {
 				# --command param1 ...
 				-a | --add) ;&
 				--env-appvars | --env-appvars-lines) ;&
+				--env-appfiles) ;&
 				-s | --status) ;&
 				--status-enable | --status-disable)
 					if [[ ${OPTIND} -gt $# || ${!OPTIND} == "-"* ]]; then
@@ -460,6 +482,7 @@ run_command() {
 		["--env"]="appvars_create_all"
 		["--env-appvars"]="appvars_list"
 		["--env-appvars-lines"]="appvars_lines"
+		["--env-appfiles"]="env_appfiles"
 		["--env-get"]="env_get"
 		["--env-get-lower"]="env_get"
 		["--env-get-line"]="env_get_line"
@@ -501,6 +524,7 @@ run_command() {
 		["--list-referenced"]="app_list_referenced"
 		["--theme-list"]="theme_list"
 		["--theme-table"]="theme_table"
+		["--uninstall"]="uninstall"
 	)
 	MenuCommandScript+=(
 		["main"]="menu_main"
@@ -570,6 +594,7 @@ run_command() {
 		["--env"]="{{|TitleSuccess|}}Creating environment variables for added apps"
 		["--env-appvars"]="Variables for Application"
 		["--env-appvars-lines"]="Variable lines for Application"
+		["--env-appfiles"]="App Var Files"
 		["--env-get"]="Get Value of Variable"
 		["--env-get-lower"]="Get Value of Variable"
 		["--env-get-line"]="Get Line of Variable"
@@ -609,6 +634,8 @@ run_command() {
 		["--theme-no-borders"]="Turned off borders"
 		["--theme-list"]="List Themes"
 		["--theme-table"]="List Themes"
+		["--app-template-extract"]="Extract App Template"
+		["--app-template-new"]="New App Template"
 		["--theme-extract"]="Extract Theme"
 		["--theme-extract-all"]="Extract All Themes"
 	)
@@ -705,6 +732,19 @@ run_command() {
 	local ConfigVar="${CommandConfigVar["${Command}"]-}"
 	local ConfigValue="${CommandConfigValue["${Command}"]-}"
 
+	# A fresh install has no .env yet; set it up, as -e does, before a command that uses it
+	if [[ ! -f ${COMPOSE_ENV} ]]; then
+		case "${Command}" in
+			-a | --add | -r | --remove | -s | --status | -l | --list) ;&
+			--list-added | --list-enabled | --list-disabled | --list-referenced) ;&
+			--env-get* | --env-set* | --env-appvars* | --env-appfiles) ;&
+			--status-enable | --status-disable) ;&
+			-M | --menu | -S | --select | --menu-config-app)
+				run_script 'appvars_create_all'
+				;;
+		esac
+	fi
+
 	# Execute the command passed
 	local -i result=0
 	case "${Command}" in
@@ -798,7 +838,8 @@ run_command() {
 						if [[ -n ${EnvCreate-} ]]; then
 							run_script 'env_create'
 						fi
-						if [[ -n ${EnvBackup-} ]]; then
+						# env_create already backs up
+						if [[ -n ${EnvBackup-} && -z ${EnvCreate-} ]]; then
 							run_script 'env_backup'
 						fi
 						declare -gx PROMPT="GUI"
@@ -830,7 +871,8 @@ run_command() {
 		-s | --status) ;&
 		-S | --select) ;&
 		--status-disable | --status-enable) ;&
-		--theme-list | --theme-table)
+		--theme-list | --theme-table) ;&
+		--uninstall)
 			if [[ -z ${Script} ]]; then
 				fatal \
 					"No script is defined for command '{{|UserCommand|}}${Command}{{[-]}}'."
@@ -838,7 +880,8 @@ run_command() {
 			if [[ -n ${EnvCreate-} ]]; then
 				run_script 'env_create'
 			fi
-			if [[ -n ${EnvBackup-} ]]; then
+			# env_create already backs up
+			if [[ -n ${EnvBackup-} && -z ${EnvCreate-} ]]; then
 				run_script 'env_backup'
 			fi
 			if [[ ${RequireDialog-} ]]; then
@@ -850,6 +893,7 @@ run_command() {
 					run_script_tui "${Title}" "${SubTitle}" "" \
 						"${Script}" "${ParamsArray[@]-}" || result=$?
 				else
+					declare -gx PROMPT="CLI"
 					run_script "${Script}" "${ParamsArray[@]-}" || result=$?
 				fi
 			fi
@@ -866,7 +910,8 @@ run_command() {
 			if [[ -n ${EnvCreate-} ]]; then
 				run_script 'env_create'
 			fi
-			if [[ -n ${EnvBackup-} ]]; then
+			# env_create already backs up
+			if [[ -n ${EnvBackup-} && -z ${EnvCreate-} ]]; then
 				run_script 'env_backup'
 			fi
 			if [[ ${RequireDialog-} ]]; then
@@ -930,6 +975,14 @@ run_command() {
 			fi
 			;;
 
+		--app-template-extract)
+			run_script 'app_template_extract' "${ParamsArray[@]-}" || result=$?
+			;;
+
+		--app-template-new)
+			run_script 'app_template_new' "${ParamsArray[@]-}" || result=$?
+			;;
+
 		--theme-extract)
 			run_script 'theme_extract' "${ParamsArray[@]-}" || result=$?
 			;;
@@ -957,7 +1010,8 @@ run_command() {
 			fi
 			;;
 
-		--env-appvars | --env-appvars-lines)
+		--env-appvars | --env-appvars-lines) ;&
+		--env-appfiles)
 			if [[ -z ${Script-} ]]; then
 				fatal \
 					"No script is defined for command '{{|UserCommand|}}${Command}{{[-]}}'."
@@ -1044,7 +1098,7 @@ run_command() {
 					"No script is defined for command '{{|UserCommand|}}${Command}{{[-]}}'."
 			fi
 			local -a _list_
-			run_script "${Script}_into" _list_
+			run_script "${Script}_into_array" _list_
 			run_script_tui \
 				"${Title}" \
 				"${SubTitle}" \

@@ -445,7 +445,9 @@ declare -Ag C=( # Pre-defined colors
 	[UnitTestFail]="{{[red]}}"
 	[UnitTestFailArrow]="{{[red]}}"
 
-	[App]="{{[cyan]}}"
+	[App]="{{[cyan]}}{{[::B]}}"
+	[UserApp]="{{[cyan]}}"
+	[UserTemplate]="{{[cyan]}}{{[::BU]}}"
 	[ApplicationName]="{{[cyan]}}{{[::B]}}"
 	[Branch]="{{[cyan]}}"
 	[FailingCommand]="{{[red]}}"
@@ -543,6 +545,17 @@ get_system_info() {
 MKTEMP_LOG=$(mktemp -t "${APPLICATION_NAME,,}.log.XXXXXXXXXX") || resolve_strings C "Failed to create temporary log file." "Failing command: {{|FailingCommand|}}mktemp -t \"${APPLICATION_NAME,,}.log.XXXXXXXXXX\""
 readonly MKTEMP_LOG
 echo "${APPLICATION_NAME} Log" > "${MKTEMP_LOG}"
+
+flush_logs() {
+	if [[ -e ${APPLICATION_LOG} ]]; then
+		sudo chown "${DETECTED_PUID}:${DETECTED_PGID}" "${APPLICATION_LOG}" || true
+	fi
+	touch "${APPLICATION_LOG}"
+	cat "${MKTEMP_LOG:-/dev/null}" >> "${APPLICATION_LOG}" || true
+	tail -n 1000 "${APPLICATION_LOG}" > "${MKTEMP_LOG}" || true
+	cat "${MKTEMP_LOG}" > "${APPLICATION_LOG}" || true
+	rm -f "${MKTEMP_LOG}" &> /dev/null || true
+}
 
 log() {
 	local LogToTerminal=${1-}
@@ -867,43 +880,100 @@ check_sudo() {
 			"Commands requiring '{{|UserCommand|}}sudo{{[-]}}' will prompt automatically when required."
 	fi
 }
+
 clone_repo() {
+	local default_path="${DETECTED_HOMEDIR}/${APPLICATION_FOLDER_NAME_DEFAULT}"
+	local TargetPath=""
+
+	local symlink
+	symlink="$(command -v "${APPLICATION_COMMAND}" 2> /dev/null || true)"
+	if [[ -L ${symlink} ]]; then
+		local link_path
+		link_path=$(readlink -f "${symlink}")
+		if [[ $(basename "${link_path}") == "main.sh" ]]; then
+			TargetPath="$(dirname "${link_path}")"
+			warn "Existing {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} install found at '{{|Folder|}}${TargetPath}{{[-]}}', reinstalling to that location."
+		fi
+	fi
+	if [[ -z ${TargetPath} ]]; then
+		local Folder
+		for Folder in "${DETECTED_HOMEDIR}/.dockstarter" "${DETECTED_HOMEDIR}/.docker"; do
+			if [[ -d "${Folder}/compose" ]]; then
+				TargetPath="${Folder}"
+				warn "Existing compose folder found in '{{|Folder|}}${TargetPath}{{[-]}}', reinstalling to that location."
+				break
+			fi
+		done
+	fi
+
+	if [[ -z ${TargetPath} ]]; then
+		TargetPath="${default_path}"
+	fi
+
 	warn \
-		"Attempting to clone {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} repo to '{{|Folder|}}${DETECTED_HOMEDIR}/${APPLICATION_FOLDER_NAME_DEFAULT}{{[-]}}' location."
+		"Installing {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} to '{{|Folder|}}${TargetPath}{{[-]}}'." \
+		""
+
+	# Safely create and initialize the directory
+	RunAndLog notice "mkdir:notice" \
+		fatal "Failed to create {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} repo directory." \
+		mkdir -p "${TargetPath}"
+
 	RunAndLog notice "git:notice" \
-		fatal "Failed to clone {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} repo." \
-		git clone -b "${APPLICATION_DEFAULT_BRANCH}" "${APPLICATION_REPO}" "${DETECTED_HOMEDIR}/${APPLICATION_FOLDER_NAME_DEFAULT}"
+		fatal "Failed to initialize {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} repo." \
+		git -C "${TargetPath}" init -b "${APPLICATION_DEFAULT_BRANCH}"
+
+	# Handle the remote origin dynamically (avoids fatal error if already exists)
+	if ! RunAndLog notice "git:notice" warn "Failed to set origin, retrying with '{{|UserCommand|}}git remote add{{[-]}}'" git -C "${TargetPath}" remote set-url origin "${APPLICATION_REPO}"; then
+		RunAndLog notice "git:notice" fatal "Failed to add origin." git -C "${TargetPath}" remote add origin "${APPLICATION_REPO}"
+	fi
+
+	# Fetch specifically the target branch to save bandwidth
+	RunAndLog notice "git:notice" \
+		fatal "Failed to fetch {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} repo." \
+		git -C "${TargetPath}" fetch origin "${APPLICATION_DEFAULT_BRANCH}"
+
+	# Force overwrite all tracked files to match the remote branch
+	RunAndLog notice "git:notice" \
+		fatal "Failed to reset {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} repo." \
+		git -C "${TargetPath}" reset --hard "origin/${APPLICATION_DEFAULT_BRANCH}"
+
+	# Clean untracked files, skipping everything in .gitignore (like your compose folder)
+	RunAndLog notice "git:notice" \
+		fatal "Failed to clean {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} repo." \
+		git -C "$TargetPath" clean -df
 
 	# This bootstrap copy runs from outside the cloned repo, so
 	# includes/ds_functions.sh isn't sourced yet -- use plain git directly.
-	local ClonedGitPath="${DETECTED_HOMEDIR}/${APPLICATION_FOLDER_NAME_DEFAULT}"
 	local ClonedVersion
-	ClonedVersion="$(git -C "${ClonedGitPath}" describe --tags --exact-match 2> /dev/null || true)"
+	ClonedVersion="$(git -C "${TargetPath}" describe --tags --exact-match 2> /dev/null || true)"
 	if [[ -z ${ClonedVersion} ]]; then
-		ClonedVersion="${APPLICATION_DEFAULT_BRANCH} commit $(git -C "${ClonedGitPath}" rev-parse --short HEAD 2> /dev/null)"
+		ClonedVersion="${APPLICATION_DEFAULT_BRANCH} commit $(git -C "${TargetPath}" rev-parse --short HEAD 2> /dev/null)"
 	fi
 	notice "Cloned {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} at '{{|Version|}}${ClonedVersion}{{[-]}}'."
 
 	local LatestTag
-	LatestTag="$(git -C "${ClonedGitPath}" tag --merged "origin/${APPLICATION_DEFAULT_BRANCH}" --sort=-creatordate 2> /dev/null | head -1)" || true
+	LatestTag="$(git -C "${TargetPath}" tag --merged "origin/${APPLICATION_DEFAULT_BRANCH}" --sort=-creatordate 2> /dev/null | head -1)" || true
 	if [[ -n ${LatestTag} ]]; then
 		local TagHash HeadHash
-		TagHash="$(git -C "${ClonedGitPath}" rev-parse --quiet --verify "${LatestTag}^{commit}" 2> /dev/null)" || true
-		HeadHash="$(git -C "${ClonedGitPath}" rev-parse --quiet --verify HEAD 2> /dev/null)" || true
+		TagHash="$(git -C "${TargetPath}" rev-parse --quiet --verify "${LatestTag}^{commit}" 2> /dev/null)" || true
+		HeadHash="$(git -C "${TargetPath}" rev-parse --quiet --verify HEAD 2> /dev/null)" || true
+		# Checks out the tag even when the cloned tip already is that
+		# release, so the clone is on the release, not on the branch.
 		if [[ -z ${TagHash} || ${TagHash} != "${HeadHash}" ]]; then
 			notice "Checking out {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} release '{{|Version|}}${LatestTag}{{[-]}}'"
-			RunAndLog info "git:info" \
-				fatal "Failed to switch to github ref '{{|Branch|}}${LatestTag}{{[-]}}'." \
-				git -C "${ClonedGitPath}" checkout --force "${LatestTag}"
 		fi
+		RunAndLog info "git:info" \
+			fatal "Failed to switch to github ref '{{|Branch|}}${LatestTag}{{[-]}}'." \
+			git -C "${TargetPath}" checkout --force "${LatestTag}"
 	fi
 
 	if [[ ${#ARGS[@]} -eq 0 ]]; then
 		notice \
 			"Performing first run install."
-		exec bash "${DETECTED_HOMEDIR}/${APPLICATION_FOLDER_NAME_DEFAULT}/main.sh" -yvi --config-show
+		exec bash "${TargetPath}/main.sh" -yvi --config-show --version
 	else
-		exec bash "${DETECTED_HOMEDIR}/${APPLICATION_FOLDER_NAME_DEFAULT}/main.sh" "${ARGS[@]}"
+		exec bash "${TargetPath}/main.sh" "${ARGS[@]}"
 	fi
 }
 
@@ -931,14 +1001,8 @@ cleanup() {
 	local -ri EXIT_CODE=$?
 	trap - ERR EXIT SIGABRT SIGALRM SIGHUP SIGINT SIGQUIT SIGTERM
 
-	if [[ -e ${APPLICATION_LOG} ]]; then
-		sudo chown "${DETECTED_PUID}:${DETECTED_PGID}" "${APPLICATION_LOG}" || true
-	fi
-	cat "${MKTEMP_LOG:-/dev/null}" >> "${APPLICATION_LOG}" || true
-	if [[ -n ${MKTEMP_LOG-} && -f ${MKTEMP_LOG} ]]; then
-		sudo rm -f "${MKTEMP_LOG}" &> /dev/null || true
-	fi
-	tail -1000 "${APPLICATION_LOG}" | tee "${APPLICATION_LOG}" > /dev/null || true
+	flush_logs
+
 	if [[ -n ${APPLICATION_CACHE_FOLDER-} && -d ${APPLICATION_CACHE_FOLDER} ]]; then
 		sudo rm -rf "${APPLICATION_CACHE_FOLDER?}" &> /dev/null || true
 	fi
