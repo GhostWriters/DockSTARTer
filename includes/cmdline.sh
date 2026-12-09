@@ -829,7 +829,8 @@ run_command() {
 						if [[ -n ${EnvCreate-} ]]; then
 							run_script 'env_create'
 						fi
-						if [[ -n ${EnvBackup-} ]]; then
+						# env_create already backs up
+						if [[ -n ${EnvBackup-} && -z ${EnvCreate-} ]]; then
 							run_script 'env_backup'
 						fi
 						declare -gx PROMPT="GUI"
@@ -870,7 +871,8 @@ run_command() {
 			if [[ -n ${EnvCreate-} ]]; then
 				run_script 'env_create'
 			fi
-			if [[ -n ${EnvBackup-} ]]; then
+			# env_create already backs up
+			if [[ -n ${EnvBackup-} && -z ${EnvCreate-} ]]; then
 				run_script 'env_backup'
 			fi
 			if [[ ${RequireDialog-} ]]; then
@@ -903,7 +905,8 @@ run_command() {
 			if [[ -n ${EnvCreate-} ]]; then
 				run_script 'env_create'
 			fi
-			if [[ -n ${EnvBackup-} ]]; then
+			# env_create already backs up
+			if [[ -n ${EnvBackup-} && -z ${EnvCreate-} ]]; then
 				run_script 'env_backup'
 			fi
 			if [[ ${RequireDialog-} ]]; then
