@@ -147,10 +147,10 @@ menu_app_select() {
 		SelectedAppsDialogButtonPressed=${DIALOG_CANCEL}
 	else
 		set_screen_size
-		# Arrow keys show as glyphs when line drawing is on.
+		# Arrow keys show as glyphs when line drawing is on and the terminal is UTF-8.
 		local LineCharacters='' UpKey='up' DownKey='down'
 		run_script 'config_get_into' LineCharacters 'ui.line_characters' || true
-		if is_true "${LineCharacters}"; then
+		if is_true "${LineCharacters}" && [[ -n ${TUI_CTYPE-} ]]; then
 			UpKey='↑'
 			DownKey='↓'
 		fi
@@ -317,7 +317,7 @@ dialog_show_gauge() {
 	for index in "${!DialogOptions[@]}"; do
 		resolve_styles_into DialogOptions["${index}"] DC "${DialogOptions["${index}"]}"
 	done
-	"${DIALOG}" "${DialogOptions[@]}" < "${GaugePipe}" &
+	tui_exec "${DIALOG}" "${DialogOptions[@]}" < "${GaugePipe}" &
 	Dialog_PID=$!
 }
 whiptail_show_gauge() {

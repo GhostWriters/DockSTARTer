@@ -38,11 +38,11 @@ menu_dialog_example() {
 	DialogText+="Final Heading: {{|HeadingValue|}}AppName{{[-]}}"
 	DialogText+=" {{|HeadingTag|}}[*HeadingTag*]{{[-]}} {{|HeadingTag|}}(HeadingTag){{[-]}}\n"
 	DialogText+="\n"
-	# Arrow keys show as glyphs when line drawing is on.
+	# Arrow keys show as glyphs when line drawing is on and the terminal is UTF-8.
 	local LineCharacters=''
 	local -a ArrowKeys=(up down left right)
 	run_script 'config_get_into' LineCharacters 'ui.line_characters' || true
-	if is_true "${LineCharacters}"; then
+	if is_true "${LineCharacters}" && [[ -n ${TUI_CTYPE-} ]]; then
 		ArrowKeys=('↑' '↓' '←' '→')
 	fi
 	DialogText+="     Key Caps: {{|KeyCap|}}[${ArrowKeys[0]}]{{[-]}} {{|KeyCap|}}[${ArrowKeys[1]}]{{[-]}} {{|KeyCap|}}[${ArrowKeys[2]}]{{[-]}} {{|KeyCap|}}[${ArrowKeys[3]}]{{[-]}}\n"

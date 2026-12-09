@@ -59,6 +59,7 @@ set_screen_size() {
 }
 
 _tui_backtitle_() {
+	local LC_ALL=${TUI_CTYPE:-C} # count characters, not bytes
 	local LeftHeading CenterHeading RightHeading
 
 	local LeftHeading="{{|Hostname|}}${HOSTNAME}{{[-]}}"
@@ -159,6 +160,12 @@ _tui_backtitle_() {
 	fi
 }
 
+# Runs dialog or whiptail in the user's UTF-8 character set (DS1 itself runs
+# under LC_ALL=C), so non-ASCII text draws as characters, not bytes.
+tui_exec() {
+	LC_ALL='' LANG=C LC_CTYPE="${TUI_CTYPE:-C}" "$@"
+}
+
 _dialog_() {
 	local -a DialogOptions=()
 	local Option _rsi_opt_
@@ -168,7 +175,7 @@ _dialog_() {
 	done
 
 	_tui_backtitle_
-	${DIALOG} --file "${DIALOG_OPTIONS_FILE}" --backtitle "${BACKTITLE}" "${DialogOptions[@]}"
+	tui_exec "${DIALOG}" --file "${DIALOG_OPTIONS_FILE}" --backtitle "${BACKTITLE}" "${DialogOptions[@]}"
 }
 _whiptail_() {
 	local -a WhiptailOptions=()
@@ -179,7 +186,7 @@ _whiptail_() {
 	done
 
 	_tui_backtitle_
-	${WHIPTAIL} "${WHIPTAIL_OPTIONS[@]}" --backtitle "${BACKTITLE}" "${WhiptailOptions[@]}" 3>&1 1>&2 2>&3
+	tui_exec "${WHIPTAIL}" "${WHIPTAIL_OPTIONS[@]}" --backtitle "${BACKTITLE}" "${WhiptailOptions[@]}" 3>&1 1>&2 2>&3
 }
 
 tui_box_enter() {
@@ -414,6 +421,7 @@ _whiptail_parse_options_() {
 # Computes WindowWidth for non-maximized list dialogs based on content.
 # Sets width to wmax if content overflows, 0 (auto) otherwise.
 _dialog_calc_list_width_() {
+	local LC_ALL=${TUI_CTYPE:-C} # count characters, not bytes
 	local -n _dclw_w_="${1}"
 	local _dclw_title_="${2}"
 	local _dclw_sub_="${3}"
@@ -435,7 +443,7 @@ _dialog_calc_list_width_() {
 	local _dclw_clean_sub_
 	strip_styles_into _dclw_clean_sub_ "${_dclw_sub_}"
 	local -i _dclw_subw_
-	_dclw_subw_="$("${DIALOG}" --output-fd 1 --print-text-size "${_dclw_clean_sub_}" 0 0 2> /dev/null | cut -d ' ' -f 2)"
+	_dclw_subw_="$(tui_exec "${DIALOG}" --output-fd 1 --print-text-size "${_dclw_clean_sub_}" 0 0 2> /dev/null | cut -d ' ' -f 2)"
 	local -i _dclw_titlew_=$((3 + 12 + ${#_dclw_title_} + 3))
 	local -i _dclw_req_=$((_dclw_labelw_ > _dclw_subw_ ? _dclw_labelw_ : _dclw_subw_))
 	_dclw_req_=$((_dclw_req_ > _dclw_titlew_ ? _dclw_req_ : _dclw_titlew_))
@@ -517,17 +525,17 @@ _dialog_calc_list_size_() {
 		_dcls_h_=${_dcls_hmax_}
 		_dcls_w_=${_dcls_wmax_}
 		local -i _dcls_tr_
-		_dcls_tr_="$("${DIALOG}" --output-fd 1 --print-text-size "${_dcls_clean_sub_}" "${_dcls_h_}" "${_dcls_w_}" 2> /dev/null | cut -d ' ' -f 1)"
+		_dcls_tr_="$(tui_exec "${DIALOG}" --output-fd 1 --print-text-size "${_dcls_clean_sub_}" "${_dcls_h_}" "${_dcls_w_}" 2> /dev/null | cut -d ' ' -f 1)"
 		_dcls_m_=$((LINES - D["TextRowsAdjust"] - _dcls_tr_))
 	else
 		local -i _dcls_sh_
-		_dcls_sh_="$("${DIALOG}" --output-fd 1 --print-text-size "${_dcls_clean_sub_}" 0 0 2> /dev/null | cut -d ' ' -f 1)"
+		_dcls_sh_="$(tui_exec "${DIALOG}" --output-fd 1 --print-text-size "${_dcls_clean_sub_}" 0 0 2> /dev/null | cut -d ' ' -f 1)"
 		local -i _dcls_ic_="${6:-0}"
 		local -i _dcls_required_=$((_dcls_sh_ + _dcls_ic_ + 8))
 		if [[ ${_dcls_required_} -ge ${_dcls_hmax_} ]]; then
 			_dcls_h_=${_dcls_hmax_}
 			local -i _dcls_tr_
-			_dcls_tr_="$("${DIALOG}" --output-fd 1 --print-text-size "${_dcls_clean_sub_}" "${_dcls_h_}" "${_dcls_w_}" 2> /dev/null | cut -d ' ' -f 1)"
+			_dcls_tr_="$(tui_exec "${DIALOG}" --output-fd 1 --print-text-size "${_dcls_clean_sub_}" "${_dcls_h_}" "${_dcls_w_}" 2> /dev/null | cut -d ' ' -f 1)"
 			_dcls_m_=$((LINES - D["TextRowsAdjust"] - _dcls_tr_))
 		else
 			_dcls_m_=${_dcls_ic_}
