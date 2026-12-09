@@ -25,6 +25,9 @@ commands_yml_merge() {
 	# The image source each app is merged with, recorded once the merge succeeds.
 	local -A MergedSources=()
 	for APPNAME in "${EnabledApps[@]-}"; do
+		if [[ -z ${APPNAME} ]]; then
+			continue
+		fi
 		local -l appname=${APPNAME}
 		local AppName
 		run_script 'app_nicename_into' AppName "${APPNAME}"
@@ -112,26 +115,27 @@ commands_yml_merge() {
 			return 1
 		fi
 	done
-	if [[ -z ${COMPOSE_FILE} ]]; then
-		error "No enabled apps found."
-		return 1
-	fi
-
-	info "Running compose config to create '{{|File|}}docker-compose.yml{{[-]}}' file from enabled templates."
-	export COMPOSE_FILE="${COMPOSE_FILE#:}"
 	local MKTEMP_COMPOSE_YML
 	MKTEMP_COMPOSE_YML=$(mktemp -t "${APPLICATION_NAME}.${FUNCNAME[0]}.MKTEMP_COMPOSE_YML.XXXXXXXXXX") ||
 		fatal \
 			"Failed to create temporary '{{|File|}}docker-compose.yml{{[-]}}' file." \
 			"Failing command: {{|FailingCommand|}}mktemp -t \"${APPLICATION_NAME}.${FUNCNAME[0]}.MKTEMP_COMPOSE_YML.XXXXXXXXXX\""
-	local -i result=0
-	docker compose --project-directory "${COMPOSE_FOLDER}/" config > "${MKTEMP_COMPOSE_YML}" || result=$?
-	if [[ ${result} != 0 ]]; then
-		rm -f "${MKTEMP_COMPOSE_YML}"
-		error \
-			"Failed to output compose config." \
-			"Failing command: {{|FailingCommand|}}docker compose --project-directory ${COMPOSE_FOLDER}/ config > \"${MKTEMP_COMPOSE_YML}\""
-		return ${result}
+	if [[ -z ${COMPOSE_FILE} ]]; then
+		# No enabled apps: an empty project, so only the override's services run
+		notice "No enabled apps. '{{|File|}}docker-compose.yml{{[-]}}' has no services."
+		printf 'services: {}\n' > "${MKTEMP_COMPOSE_YML}"
+	else
+		info "Running compose config to create '{{|File|}}docker-compose.yml{{[-]}}' file from enabled templates."
+		export COMPOSE_FILE="${COMPOSE_FILE#:}"
+		local -i result=0
+		docker compose --project-directory "${COMPOSE_FOLDER}/" config > "${MKTEMP_COMPOSE_YML}" || result=$?
+		if [[ ${result} != 0 ]]; then
+			rm -f "${MKTEMP_COMPOSE_YML}"
+			error \
+				"Failed to output compose config." \
+				"Failing command: {{|FailingCommand|}}docker compose --project-directory ${COMPOSE_FOLDER}/ config > \"${MKTEMP_COMPOSE_YML}\""
+			return ${result}
+		fi
 	fi
 	if [[ ! -f ${COMPOSE_FOLDER}/docker-compose.yml ]] || ! cmp -s "${MKTEMP_COMPOSE_YML}" "${COMPOSE_FOLDER}/docker-compose.yml"; then
 		cp -f "${MKTEMP_COMPOSE_YML}" "${COMPOSE_FOLDER}/docker-compose.yml" ||
@@ -140,6 +144,14 @@ commands_yml_merge() {
 				"Failing command: {{|FailingCommand|}}cp -f \"${MKTEMP_COMPOSE_YML}\" \"${COMPOSE_FOLDER}/docker-compose.yml\""
 	fi
 	rm -f "${MKTEMP_COMPOSE_YML}"
+	if [[ -z ${COMPOSE_FILE} ]]; then
+		if ! run_script 'override_has_services'; then
+			# Left marked as needing a merge, so the override is checked again next run
+			error "No enabled apps, and '{{|File|}}docker-compose.override.yml{{[-]}}' has no services."
+			return 1
+		fi
+		notice "Using only the services in '{{|File|}}docker-compose.override.yml{{[-]}}'."
+	fi
 	info "Merging '{{|File|}}docker-compose.yml{{[-]}}' complete."
 	run_script 'unset_needs_yml_merge'
 

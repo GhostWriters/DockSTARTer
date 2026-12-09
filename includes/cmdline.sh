@@ -732,6 +732,19 @@ run_command() {
 	local ConfigVar="${CommandConfigVar["${Command}"]-}"
 	local ConfigValue="${CommandConfigValue["${Command}"]-}"
 
+	# A fresh install has no .env yet; set it up, as -e does, before a command that uses it
+	if [[ ! -f ${COMPOSE_ENV} ]]; then
+		case "${Command}" in
+			-a | --add | -r | --remove | -s | --status | -l | --list) ;&
+			--list-added | --list-enabled | --list-disabled | --list-referenced) ;&
+			--env-get* | --env-set* | --env-appvars* | --env-appfiles) ;&
+			--status-enable | --status-disable) ;&
+			-M | --menu | -S | --select | --menu-config-app)
+				run_script 'appvars_create_all'
+				;;
+		esac
+	fi
+
 	# Execute the command passed
 	local -i result=0
 	case "${Command}" in
@@ -825,7 +838,8 @@ run_command() {
 						if [[ -n ${EnvCreate-} ]]; then
 							run_script 'env_create'
 						fi
-						if [[ -n ${EnvBackup-} ]]; then
+						# env_create already backs up
+						if [[ -n ${EnvBackup-} && -z ${EnvCreate-} ]]; then
 							run_script 'env_backup'
 						fi
 						declare -gx PROMPT="GUI"
@@ -866,7 +880,8 @@ run_command() {
 			if [[ -n ${EnvCreate-} ]]; then
 				run_script 'env_create'
 			fi
-			if [[ -n ${EnvBackup-} ]]; then
+			# env_create already backs up
+			if [[ -n ${EnvBackup-} && -z ${EnvCreate-} ]]; then
 				run_script 'env_backup'
 			fi
 			if [[ ${RequireDialog-} ]]; then
@@ -895,7 +910,8 @@ run_command() {
 			if [[ -n ${EnvCreate-} ]]; then
 				run_script 'env_create'
 			fi
-			if [[ -n ${EnvBackup-} ]]; then
+			# env_create already backs up
+			if [[ -n ${EnvBackup-} && -z ${EnvCreate-} ]]; then
 				run_script 'env_backup'
 			fi
 			if [[ ${RequireDialog-} ]]; then

@@ -37,7 +37,8 @@ env_create() {
 		run_script 'env_sanitize' --skip-backup
 		local -a ReferencedApps
 		run_script 'app_list_referenced_into_array' ReferencedApps
-		if [[ -n ${DefaultApps-} && -z ${ReferencedApps[*]-} ]]; then
+		# An override with its own services is a setup of its own, so it gets no default apps
+		if [[ -n ${DefaultApps-} && -z ${ReferencedApps[*]-} ]] && ! run_script 'override_has_services'; then
 			info "Installing default applications."
 			run_script 'appvars_create' "${DefaultApps[@]}"
 			run_script 'env_sanitize' --skip-backup

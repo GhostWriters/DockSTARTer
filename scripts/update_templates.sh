@@ -129,7 +129,10 @@ commands_update_templates() {
 	# though, nothing ever re-checks after a templates update, so an
 	# edited default/comment/ordering would sit unnoticed until the user
 	# happened to trigger env_update some other way (or reset_needs).
-	run_script 'env_update' || true
+	# Skipped before .env exists, so env_create still sees a new install.
+	if [[ -f ${COMPOSE_ENV} ]]; then
+		run_script 'env_update' || true
+	fi
 }
 
 test_update_templates() {
