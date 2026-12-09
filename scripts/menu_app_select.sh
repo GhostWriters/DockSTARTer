@@ -24,7 +24,7 @@ declare DialogGaugeText FullDialogGaugeText ExpandedDialogGaugeText
 declare -i ProgressSteps ProgressStepNumber
 
 declare GaugePipe ProgressLog
-declare -i GaugePipe_fd ProgressLog_fd=0
+declare -i GaugePipe_fd=0 ProgressLog_fd=0
 declare -i Dialog_PID=0
 
 menu_app_select() {
@@ -237,9 +237,9 @@ menu_app_select() {
 					run_script 'env_update'
 					update_gauge 1 "${UpdateVars}" "_InProgress_" "_Completed_"
 				} &> "${ProgressLog}"
+				sleep "${DIALOGTIMEOUT}"
+				close_gauge
 			fi
-			sleep "${DIALOGTIMEOUT}"
-			close_gauge
 			return 0
 			;;
 		CANCEL | ESC)
@@ -336,11 +336,22 @@ show_gauge() {
 }
 
 dialog_close_gauge() {
-	kill -SIGTERM "${Dialog_PID}" &> /dev/null || true
-	wait "${Dialog_PID}" &> /dev/null || true
-	exec {GaugePipe_fd}>&- &> /dev/null || true
+	# Skip steps with nothing open: PID 0 would signal the process group and fd 0 is stdin
+	if [[ ${Dialog_PID} -gt 0 ]]; then
+		kill -SIGTERM "${Dialog_PID}" &> /dev/null || true
+		wait "${Dialog_PID}" &> /dev/null || true
+		Dialog_PID=0
+	fi
+	# Braces keep the redirect off the shell: a bare exec would apply it to the shell's own stdout and stderr
+	if [[ ${GaugePipe_fd} -gt 0 ]]; then
+		{ exec {GaugePipe_fd}>&-; } 2> /dev/null || true
+		GaugePipe_fd=0
+	fi
 	rm "${GaugePipe}" &> /dev/null || true
-	exec {ProgressLog_fd}>&- &> /dev/null || true
+	if [[ ${ProgressLog_fd} -gt 0 ]]; then
+		{ exec {ProgressLog_fd}>&-; } 2> /dev/null || true
+		ProgressLog_fd=0
+	fi
 	rm "${ProgressLog}" &> /dev/null || true
 }
 whiptail_close_gauge() {

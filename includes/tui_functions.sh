@@ -267,7 +267,8 @@ tui_pipe_close() {
 	local -n _tpc_pid_="${2}"
 	if [[ _tpc_fd_ -ne 1 ]]; then
 		local _tpc_fd_val_=${_tpc_fd_}
-		exec {_tpc_fd_val_}<&- &> /dev/null || true
+		# Braces keep the redirect off the shell: a bare exec would apply it to the shell's own stdout and stderr
+		{ exec {_tpc_fd_val_}<&-; } 2> /dev/null || true
 		wait "${_tpc_pid_}" &> /dev/null || true
 		tui_box_exit
 	fi
@@ -289,7 +290,7 @@ dialog_run_script() {
 		tui_box_enter
 		run_script "${SCRIPTSNAME}" "$@" >&${DialogBox_FD} 2>&1 || result=$?
 		tui_box_exit
-		exec {DialogBox_FD}<&- &> /dev/null || true
+		{ exec {DialogBox_FD}<&-; } 2> /dev/null || true
 		wait ${DialogBox_PID} &> /dev/null || true
 		return ${result}
 	else
