@@ -6,19 +6,21 @@ declare -a _dependencies_list=(
 	find
 )
 
-# app_template_extract <AppName|.TEMPLATE> [user:<subfolder>]
+# app_template_extract <AppName> [user:<subfolder>]
 # Copies a templates repo app folder into the user app templates folder, where
 # it takes precedence over the repo's while it exists. Fails if the
 # destination exists, unless FORCE is set, which replaces it. Mirrors
-# DockSTARTer2's --app-template-extract.
+# DockSTARTer2's --app-template-extract, except that .TEMPLATE is refused: its
+# reference copy is kept in sync automatically.
 app_template_extract() {
 	local -l AppName=${1-}
 	local DestArg=${2-}
 	if [[ ${AppName} == ".template" ]]; then
-		AppName=".TEMPLATE"
+		error "The '{{|Folder|}}.TEMPLATE{{[-]}}' reference can't be extracted; it is kept up to date in '{{|Folder|}}${USER_APPS_FOLDER}/.TEMPLATE{{[-]}}'. Use '{{|UserCommand|}}${APPLICATION_COMMAND} --app-template-new <appname>{{[-]}}' to start a new template from it."
+		return 1
 	fi
-	if [[ -z ${AppName} ]]; then
-		error "Usage: '{{|UserCommand|}}${APPLICATION_COMMAND} --app-template-extract <appname|.TEMPLATE> [user:<subfolder>]{{[-]}}'"
+	if [[ -z ${AppName} ]] || ! run_script 'appname_is_valid' "${AppName}" || [[ ${AppName} == *__* ]]; then
+		error "'{{|UserApp|}}${AppName}{{[-]}}' is not a valid app name."
 		return 1
 	fi
 
@@ -61,15 +63,10 @@ app_template_extract() {
 	Count=$(${FIND} "${DestDir}" -type f | wc -l)
 	local Files="files"
 	((Count == 1)) && Files="file"
-	if [[ ${AppName} == ".TEMPLATE" ]]; then
-		notice "App template '{{|App|}}${AppName}{{[-]}}' extracted to '{{|Folder|}}${DestDir}{{[-]}}' (${Count} ${Files})."
-		notice "This is a reference starter template, not one meant to be used as-is. Rename it and edit the copy, or use '{{|UserCommand|}}${APPLICATION_COMMAND} --app-template-new <appname>{{[-]}}'."
-	else
-		local StyledAppName
-		run_script 'app_styled_name_into' StyledAppName "${AppName}"
-		notice "App template '${StyledAppName}' extracted to '{{|Folder|}}${DestDir}{{[-]}}' (${Count} ${Files})."
-		notice "Enable and edit this copy to test your changes. It takes precedence over the bundled template while it exists."
-	fi
+	local StyledAppName
+	run_script 'app_styled_name_into' StyledAppName "${AppName}"
+	notice "App template '${StyledAppName}' extracted to '{{|Folder|}}${DestDir}{{[-]}}' (${Count} ${Files})."
+	notice "Enable and edit this copy to test your changes. It takes precedence over the bundled template while it exists."
 }
 
 test_app_template_extract() {
@@ -81,7 +78,8 @@ test_app_template_extract() {
 		"watchtower" "FAIL"
 		"watchtower force" "OK USER/watchtower"
 		"watchtower user:media/streaming" "OK USER/media.d/streaming.d/watchtower"
-		".TEMPLATE" "OK"
+		".TEMPLATE" "FAIL"
+		"radarr__4k" "FAIL"
 		"nonexistentapp" "FAIL"
 		"watchtower /tmp" "FAIL"
 	)
@@ -97,7 +95,7 @@ test_app_template_extract() {
 			elif run_script 'app_template_extract' "${Args[@]}" &> /dev/null; then
 				Result="OK"
 			fi
-			if [[ ${Result} == "OK" && ${Args[0]} != ".TEMPLATE" ]]; then
+			if [[ ${Result} == "OK" ]]; then
 				local Folder
 				run_script 'app_template_folder_into' Folder "${Args[0]}"
 				# A bare user copy wins over one in a .d folder, so check the one just made
