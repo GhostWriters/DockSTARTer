@@ -43,24 +43,25 @@ test_override_has_services() {
 		fatal \
 			"Failed to create temporary file." \
 			"Failing command: {{|FailingCommand|}}mktemp -t \"${APPLICATION_NAME}.${FUNCNAME[0]}.TestFile.XXXXXXXXXX\""
+	# Label, file contents (printf %b), expected result
 	local -a Test=(
-		'services:\n  hello:\n    image: hello-world\n' "YES"
-		'# comment\nservices: # apps\n\n  # a comment\n  hello:\n    image: hello-world\n' "YES"
-		'services: {hello: {image: hello-world}}\n' "YES"
-		'services:\n' "no"
-		'services: {}\n' "no"
-		'services:\nnetworks:\n  default:\n' "no"
-		'networks:\n  default:\n' "no"
-		'' "no"
-		'NOFILE' "no"
+		"service" 'services:\n  hello:\n    image: hello-world\n' "YES"
+		"comments and blank lines" '# comment\nservices: # apps\n\n  # a comment\n  hello:\n    image: hello-world\n' "YES"
+		"flow style service" 'services: {hello: {image: hello-world}}\n' "YES"
+		"empty services key" 'services:\n' "no"
+		"empty flow services" 'services: {}\n' "no"
+		"key after services" 'services:\nnetworks:\n  default:\n' "no"
+		"no services key" 'networks:\n  default:\n' "no"
+		"empty file" '' "no"
+		"no file" 'NOFILE' "no"
 	)
 	run_unit_tests_pipe "Override" "Override" "${ForcePass}" < <(
-		for ((i = 0; i < ${#Test[@]}; i += 2)); do
+		for ((i = 0; i < ${#Test[@]}; i += 3)); do
 			local File="${TestFile}"
-			if [[ ${Test[i]} == NOFILE ]]; then
+			if [[ ${Test[i + 1]} == NOFILE ]]; then
 				File="${TestFile}.missing"
 			else
-				printf '%b' "${Test[i]}" > "${TestFile}"
+				printf '%b' "${Test[i + 1]}" > "${TestFile}"
 			fi
 			local Result="no"
 			if run_script 'override_has_services' "${File}"; then
@@ -68,7 +69,7 @@ test_override_has_services() {
 			fi
 			printf '%s\n' \
 				"${Test[i]}" \
-				"${Test[i + 1]}" \
+				"${Test[i + 2]}" \
 				"${Result}"
 		done
 	)
