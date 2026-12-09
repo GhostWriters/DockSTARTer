@@ -147,7 +147,14 @@ menu_app_select() {
 		SelectedAppsDialogButtonPressed=${DIALOG_CANCEL}
 	else
 		set_screen_size
-		local SelectAppsDialogText="{{[-]}}Choose which apps you would like to install:\n Use {{|KeyCap|}}[up]{{[-]}}, {{|KeyCap|}}[down]{{[-]}}, and {{|KeyCap|}}[space]{{[-]}} to select apps, and {{|KeyCap|}}[tab]{{[-]}} to switch to the buttons at the bottom."
+		# Arrow keys show as glyphs when line drawing is on.
+		local LineCharacters='' UpKey='up' DownKey='down'
+		run_script 'config_get_into' LineCharacters 'ui.line_characters' || true
+		if is_true "${LineCharacters}"; then
+			UpKey='↑'
+			DownKey='↓'
+		fi
+		local SelectAppsDialogText="{{[-]}}Choose which apps you would like to install:\n Use {{|KeyCap|}}[${UpKey}]{{[-]}}, {{|KeyCap|}}[${DownKey}]{{[-]}}, and {{|KeyCap|}}[space]{{[-]}} to select apps, and {{|KeyCap|}}[tab]{{[-]}} to switch to the buttons at the bottom."
 		local -a SelectedAppsDialog=(
 			"${Title}"
 			"${SelectAppsDialogText}"
