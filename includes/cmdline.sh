@@ -180,7 +180,10 @@ parse_arguments() {
 				--app-template-extract) ;&
 				--app-template-new)
 					if [[ ${OPTIND} -gt $# || ${!OPTIND} == "-"* ]]; then
-						cmdline_error 							"${OPTION}" 							"Command %c requires an app name." 							"${ParsedArgs[@]}" "${CurrentFlags[@]}" "${CurrentCommand[@]}" "${OPTION}"
+						cmdline_error \
+							"${OPTION}" \
+							"Command %c requires an app name." \
+							"${ParsedArgs[@]}" "${CurrentFlags[@]}" "${CurrentCommand[@]}" "${OPTION}"
 						exit 1
 					fi
 					CurrentCommand+=("${OPTION}" "${!OPTIND}")
