@@ -35,8 +35,6 @@ env_backup() {
 	local HasEnv=''
 	if [[ -f ${COMPOSE_ENV} ]]; then
 		HasEnv=1
-	fi
-	if [[ -n ${HasEnv} ]]; then
 		run_script 'env_get_into' DOCKER_CONFIG_FOLDER DOCKER_CONFIG_FOLDER
 	fi
 	if [[ -z ${DOCKER_CONFIG_FOLDER-} ]]; then

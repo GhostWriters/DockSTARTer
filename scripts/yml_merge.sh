@@ -145,8 +145,8 @@ commands_yml_merge() {
 	fi
 	rm -f "${MKTEMP_COMPOSE_YML}"
 	if [[ -z ${COMPOSE_FILE} ]]; then
-		# Left marked as needing a merge, so the override is checked again next run
 		if ! run_script 'override_has_services'; then
+			# Left marked as needing a merge, so the override is checked again next run
 			error "No enabled apps, and '{{|File|}}docker-compose.override.yml{{[-]}}' has no services."
 			return 1
 		fi
