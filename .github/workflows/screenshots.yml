@@ -1,0 +1,88 @@
+# Takes DockSTARTer's (legacy_*) screenshots for a release with
+# DockSTARTer-Docs' screenshot workflow, then opens pull requests with the
+# changed ones here and in DockSTARTer-Docs, merging the DockSTARTer-Docs one.
+# release.yml calls it after a release from main.
+name: Screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The release to take them for (default: the latest)'
+        type: string
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      SCREENSHOTS_PAT:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  take:
+    name: Take Screenshots
+    uses: GhostWriters/DockSTARTer-Docs/.github/workflows/screenshots.yml@main
+    with:
+      set: legacy
+      tag: ${{ inputs.tag }}
+
+  pull-request:
+    name: Open Pull Request
+    needs: [take]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: [GhostWriters/DockSTARTer, GhostWriters/DockSTARTer-Docs]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ matrix.repo }}
+          token: ${{ secrets.SCREENSHOTS_PAT }}
+          path: repo
+
+      - name: Download the screenshots
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: screenshots
+          path: screenshots
+
+      - name: Open a pull request
+        working-directory: repo
+        env:
+          GH_TOKEN: ${{ secrets.SCREENSHOTS_PAT }}
+          REPO: ${{ matrix.repo }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="${TAG:-$(gh release view --repo GhostWriters/DockSTARTer --json tagName --jq .tagName)}"
+          cp ../screenshots/*.png docs/assets/
+          if [[ -z $(git status --porcelain -- docs/assets) ]]; then
+            echo "No screenshots changed."
+            exit 0
+          fi
+          branch="screenshots-ds1-${tag}"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -b "${branch}"
+          git add -- docs/assets
+          git commit -q -m "Update the DockSTARTer screenshots for ${tag}"
+          git push -f origin "${branch}"
+          # A rerun updates the branch; the pull request is already open.
+          if ! gh pr view "${branch}" --repo "${REPO}" > /dev/null 2>&1; then
+            gh pr create --repo "${REPO}" --base main --head "${branch}" \
+              --title "Update the DockSTARTer screenshots for ${tag}" \
+              --body "Taken by the Screenshots workflow for DockSTARTer ${tag}, with the tapes in DockSTARTer-Docs."
+          fi
+          # DockSTARTer-Docs' main has no review rule, so its copy merges now and
+          # the site redeploys; this repo's waits for a review.
+          if [[ ${REPO} == GhostWriters/DockSTARTer-Docs ]]; then
+            gh pr merge "${branch}" --repo "${REPO}" --squash --delete-branch
+          fi
