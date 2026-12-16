@@ -13,6 +13,11 @@ on:
         type: boolean
         required: false
         default: false
+      retest_failed:
+        description: 'Re-run tests and lint that failed on this code, instead of stopping'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -72,7 +77,8 @@ jobs:
   # Run Tests and Lint record each result under the tested code's tree (see
   # tests.yml), on a pull request or a push. A result recorded for this
   # commit's code is used as it is, a pass beating a failure; a run on this
-  # commit still going is waited for; with neither, they run here.
+  # commit still going is waited for; with neither, or a failure and
+  # retest_failed, they run here.
   tested:
     name: Check Tests
     needs: [changes]
@@ -91,6 +97,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
+          RETEST: ${{ inputs.retest_failed }}
         run: |
           tree=$(gh api "repos/${REPO}/git/commits/${SHA}" --jq .tree.sha)
           echo "Code: tree ${tree} of ${SHA}"
@@ -122,9 +129,12 @@ jobs:
                   "completed failure "*) state=failed ;;
                 esac
               fi
-              if [[ ${state} == none ]]; then
-                echo "${workflow}: no result for this code; running it here."
-              fi
+            fi
+            if [[ ${state} == failed && ${RETEST} == true ]]; then
+              echo "${workflow}: re-running it here, as 'retest_failed' is set."
+              state=none
+            elif [[ ${state} == none ]]; then
+              echo "${workflow}: no result for this code; running it here."
             fi
             echo "${workflow}=${state}" >> "$GITHUB_OUTPUT"
           done
