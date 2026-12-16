@@ -90,3 +90,5 @@ jobs:
           name: ${{ !contains(needs.*.result, 'failure') && 'passed' || 'failed' }}-lint-${{ steps.tree.outputs.tree }}
           path: tree.txt
           retention-days: 90
+          # A rerun records again in the same run.
+          overwrite: true

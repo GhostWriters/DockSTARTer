@@ -39,3 +39,5 @@ jobs:
           name: ${{ job.status == 'success' && 'passed' || 'failed' }}-tests-${{ steps.tree.outputs.tree }}
           path: tree.txt
           retention-days: 90
+          # A rerun records again in the same run.
+          overwrite: true
