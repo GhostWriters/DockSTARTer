@@ -13,15 +13,15 @@ The main goal of DockSTARTer is to make it quick and easy to get up and running 
 
 You may choose to rely on DockSTARTer for various changes to your Docker system or use DockSTARTer as a stepping stone and learn to do more advanced configurations.
 
-![Main Menu](docs/assets/menu_main.png "Main Menu")
+![Main Menu](docs/assets/legacy_menu_main.png "Main Menu")
 
-![App Select](docs/assets/menu_app_select.png "App Select")
+![App Select](docs/assets/legacy_menu_app_select.png "App Select")
 
-![Variable Select](docs/assets/menu_config_vars.png "Variable Select")
+![Variable Select](docs/assets/legacy_menu_config_vars.png "Variable Select")
 
-![Value Prompt](docs/assets/menu_value_prompt.png "Value Prompt")
+![Value Prompt](docs/assets/legacy_menu_value_prompt.png "Value Prompt")
 
-![Command Line Interface](docs/assets/command_help.png "Command Line Interface")
+![Command Line Interface](docs/assets/legacy_command_help.png "Command Line Interface")
 
 ## Getting Started
 

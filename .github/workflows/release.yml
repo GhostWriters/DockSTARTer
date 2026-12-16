@@ -15,6 +15,9 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      released: ${{ steps.check.outputs.skip == 'false' }}
+      version: ${{ steps.tag.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -133,3 +136,14 @@ jobs:
             --title "Release $TAG_NAME" \
             --generate-notes \
             --target "${{ github.ref_name }}"
+
+  screenshots:
+    name: Screenshots
+    needs: [release]
+    # Releases from main only: the docs show those.
+    if: needs.release.outputs.released == 'true' && github.ref_name == 'main'
+    uses: ./.github/workflows/screenshots.yml
+    with:
+      tag: ${{ needs.release.outputs.version }}
+    secrets:
+      SCREENSHOTS_PAT: ${{ secrets.SCREENSHOTS_PAT }}
