@@ -75,8 +75,9 @@ jobs:
           git add -- docs/assets
           git commit -q -m "Update the DockSTARTer screenshots for ${tag}"
           git push -f origin "${branch}"
-          # A rerun updates the branch; the pull request is already open.
-          if ! gh pr view "${branch}" --repo "${REPO}" > /dev/null 2>&1; then
+          # A rerun updates the branch of a pull request still open; after a
+          # merge it opens a new one.
+          if [[ -z $(gh pr list --repo "${REPO}" --head "${branch}" --state open --json number --jq '.[].number') ]]; then
             gh pr create --repo "${REPO}" --base main --head "${branch}" \
               --title "Update the DockSTARTer screenshots for ${tag}" \
               --body "Taken by the Screenshots workflow for DockSTARTer ${tag}, with the tapes in DockSTARTer-Docs."
