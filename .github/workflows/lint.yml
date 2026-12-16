@@ -7,6 +7,7 @@ on:
   pull_request:
     paths-ignore:
       - 'docs/**'
+  workflow_call:
 
 jobs:
   editorconfig-checker:
@@ -67,3 +68,25 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: yamllint
         run: yamllint .
+
+  record:
+    needs: [editorconfig-checker, markdownlint, shellcheck, shfmt, yamllint]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      # Named after the tested code's tree, so a release of the same code
+      # can find the result (see release.yml).
+      - name: Name the result after the tested code
+        id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(gh api "repos/${{ github.repository }}/git/commits/${{ github.sha }}" --jq .tree.sha)
+          echo "${tree}" > tree.txt
+          echo "tree=${tree}" >> "$GITHUB_OUTPUT"
+      - name: Record the result
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ !contains(needs.*.result, 'failure') && 'passed' || 'failed' }}-lint-${{ steps.tree.outputs.tree }}
+          path: tree.txt
+          retention-days: 90

@@ -8,16 +8,21 @@ on:
         type: boolean
         required: false
         default: false
+      ignore_test_failures:
+        description: 'Allow release even if tests/lints fail'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  changes:
+    name: Check for Changes
     runs-on: ubuntu-latest
     outputs:
-      released: ${{ steps.check.outputs.skip == 'false' }}
-      version: ${{ steps.tag.outputs.version }}
+      skip: ${{ steps.check.outputs.skip }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -64,8 +69,116 @@ jobs:
             fi
           fi
 
+  # Run Tests and Lint record each result under the tested code's tree (see
+  # tests.yml), on a pull request or a push. A result recorded for this
+  # commit's code is used as it is, a pass beating a failure; a run on this
+  # commit still going is waited for; with neither, they run here.
+  tested:
+    name: Check Tests
+    needs: [changes]
+    if: needs.changes.outputs.skip == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      tests: ${{ steps.check.outputs.tests }}
+      lint: ${{ steps.check.outputs.lint }}
+    steps:
+      - name: Check for Run Tests and Lint results on this code
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tree=$(gh api "repos/${REPO}/git/commits/${SHA}" --jq .tree.sha)
+          echo "Code: tree ${tree} of ${SHA}"
+          recorded() {
+            gh api "repos/${REPO}/actions/artifacts?name=${1}-${2}-${tree}" \
+              --jq '[.artifacts[] | select(.expired | not) | .workflow_run.id] | first // empty'
+          }
+          for workflow in tests lint; do
+            state=none
+            if run=$(recorded passed "${workflow}") && [[ -n ${run} ]]; then
+              state=passed
+              echo "${workflow}: passed on this code in https://github.com/${REPO}/actions/runs/${run}"
+            elif run=$(recorded failed "${workflow}") && [[ -n ${run} ]]; then
+              state=failed
+              echo "${workflow}: failed on this code in https://github.com/${REPO}/actions/runs/${run}"
+            else
+              run=$(gh api "repos/${REPO}/actions/workflows/${workflow}.yml/runs?head_sha=${SHA}&event=push&per_page=1" \
+                --jq '.workflow_runs[0] // empty | "\(.id) \(.status)"')
+              if [[ -n ${run} ]]; then
+                read -r id status <<< "${run}"
+                if [[ ${status} != completed ]]; then
+                  echo "${workflow}: waiting for run ${id} (${status})"
+                  timeout 45m gh run watch "${id}" --repo "${REPO}" --interval 30 > /dev/null || true
+                fi
+                result=$(gh api "repos/${REPO}/actions/runs/${id}" --jq '"\(.status) \(.conclusion) \(.html_url)"')
+                echo "${workflow}: ${result}"
+                case ${result} in
+                  "completed success "*) state=passed ;;
+                  "completed failure "*) state=failed ;;
+                esac
+              fi
+              if [[ ${state} == none ]]; then
+                echo "${workflow}: no result for this code; running it here."
+              fi
+            fi
+            echo "${workflow}=${state}" >> "$GITHUB_OUTPUT"
+          done
+
+  tests:
+    name: Run Tests
+    needs: [tested]
+    if: needs.tested.outputs.tests == 'none'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tests.yml
+
+  lint:
+    name: Lint
+    needs: [tested]
+    if: needs.tested.outputs.lint == 'none'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/lint.yml
+
+  release:
+    needs: [changes, tested, tests, lint]
+    if: always() && needs.changes.outputs.skip == 'false' && needs.tested.result == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      released: ${{ steps.create.outcome == 'success' }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - name: Validate Release Eligibility
+        env:
+          TESTS: ${{ needs.tested.outputs.tests }}
+          TESTS_RUN: ${{ needs.tests.result }}
+          LINT: ${{ needs.tested.outputs.lint }}
+          LINT_RUN: ${{ needs.lint.result }}
+          IGNORE_FAILURES: ${{ inputs.ignore_test_failures }}
+        run: |
+          passed() { [[ ${1} == passed || (${1} == none && ${2} == success) ]]; }
+          echo "Run Tests: ${TESTS} ${TESTS_RUN}"
+          echo "Lint: ${LINT} ${LINT_RUN}"
+          if passed "${TESTS}" "${TESTS_RUN}" && passed "${LINT}" "${LINT_RUN}"; then
+            echo "Tests and lint passed on this code."
+          elif [[ ${IGNORE_FAILURES} == true ]]; then
+            echo "Tests or lint failed; releasing anyway, as 'ignore_test_failures' is set."
+          else
+            echo "Tests or lint failed and 'ignore_test_failures' is NOT set. Aborting release."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
       - name: Generate Version Tag
-        if: steps.check.outputs.skip == 'false'
         id: tag
         run: |
           # Versioning Scheme: v1.YYYYMMDD.N[-Suffix]
@@ -124,7 +237,7 @@ jobs:
           echo "version=$FINAL_VER" >> $GITHUB_OUTPUT
 
       - name: Create Release
-        if: steps.check.outputs.skip == 'false'
+        id: create
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
