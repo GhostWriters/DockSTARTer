@@ -49,6 +49,21 @@ jobs:
           git fetch --tags --force
           LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
 
+          # Shows why nothing was released on the run's summary page.
+          no_release() {
+            echo "::notice title=No release::No release: $1 since $LAST_TAG."
+            {
+              echo "### No release: $1 since \`$LAST_TAG\`."
+              if [ -n "$CHANGED" ]; then
+                echo
+                echo "Changed files:"
+                echo
+                echo "$CHANGED" | sed 's/.*/- `&`/'
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> $GITHUB_OUTPUT
+          }
+
           if [ -z "$LAST_TAG" ]; then
             echo "No tags found. Assuming first release."
             echo "skip=false" >> $GITHUB_OUTPUT
@@ -58,7 +73,7 @@ jobs:
 
             if [ -z "$CHANGED" ]; then
               echo "No file changes found."
-              echo "skip=true" >> $GITHUB_OUTPUT
+              no_release "no changes"
             else
               echo "Changed files:"
               echo "$CHANGED"
@@ -69,7 +84,7 @@ jobs:
                 echo "skip=false" >> $GITHUB_OUTPUT
               else
                 echo "No meaningful changes detected."
-                echo "skip=true" >> $GITHUB_OUTPUT
+                no_release "only docs or workflow files changed"
               fi
             fi
           fi
