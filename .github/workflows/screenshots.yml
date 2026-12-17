@@ -1,7 +1,7 @@
 # Takes DockSTARTer's (legacy_*) screenshots for a release with
 # DockSTARTer-Docs' screenshot workflow, then opens pull requests with the
 # changed ones here and in DockSTARTer-Docs, and merges both. release.yml calls
-# it after a release from main.
+# it with a release's commit before tagging, so the tag holds them.
 name: Screenshots
 
 on:
@@ -17,6 +17,10 @@ on:
       tag:
         type: string
         required: true
+      commit:
+        description: The commit to take them at, before tag exists
+        type: string
+        default: ''
     secrets:
       SCREENSHOTS_PAT:
         required: true
@@ -27,10 +31,11 @@ permissions:
 jobs:
   take:
     name: Take Screenshots
-    uses: GhostWriters/DockSTARTer-Docs/.github/workflows/screenshots.yml@6fe231200947b004c8181aa513b9aa10fa8eec66 # main
+    uses: GhostWriters/DockSTARTer-Docs/.github/workflows/screenshots.yml@e9de1bad2bab8091975341443658c06d134925d7 # main
     with:
       set: legacy
       tag: ${{ inputs.tag }}
+      ds1_commit: ${{ inputs.commit }}
 
   pull-request:
     name: Open Pull Request

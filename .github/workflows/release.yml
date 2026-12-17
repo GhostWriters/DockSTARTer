@@ -170,12 +170,12 @@ jobs:
       contents: read
     uses: ./.github/workflows/lint.yml
 
-  release:
+  prepare:
+    name: Prepare Release
     needs: [changes, tested, tests, lint]
     if: always() && needs.changes.outputs.skip == 'false' && needs.tested.result == 'success'
     runs-on: ubuntu-latest
     outputs:
-      released: ${{ steps.create.outcome == 'success' }}
       version: ${{ steps.tag.outputs.version }}
     steps:
       - name: Validate Release Eligibility
@@ -261,27 +261,70 @@ jobs:
           echo "Generated Version: $FINAL_VER"
           echo "version=$FINAL_VER" >> $GITHUB_OUTPUT
 
+  screenshots:
+    name: Screenshots
+    needs: [prepare]
+    # Releases from main only: the docs show those. Taken before the tag, at
+    # the tested commit, so the tag holds them.
+    if: always() && needs.prepare.result == 'success' && github.ref_name == 'main'
+    uses: ./.github/workflows/screenshots.yml
+    with:
+      tag: ${{ needs.prepare.outputs.version }}
+      commit: ${{ github.sha }}
+    secrets:
+      SCREENSHOTS_PAT: ${{ secrets.SCREENSHOTS_PAT }}
+
+  release:
+    name: Release
+    needs: [prepare, screenshots]
+    # Also when the screenshots fail or are skipped: they never hold up a release.
+    if: always() && needs.prepare.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      # The screenshots' merge into main, when it added only them to the
+      # tested commit; otherwise the tested commit itself.
+      - name: Choose the commit to tag
+        id: target
+        env:
+          BRANCH: ${{ github.ref_name }}
+          SCREENSHOTS: ${{ needs.screenshots.result }}
+        run: |
+          set -euo pipefail
+          tested=$(git rev-parse HEAD)
+          target="${tested}"
+          if [[ ${BRANCH} == main ]]; then
+            if [[ ${SCREENSHOTS} != success ]]; then
+              echo "::warning title=Screenshots::The screenshots ${SCREENSHOTS}; the tag may not hold this release's."
+            fi
+            git fetch -q origin main
+            main=$(git rev-parse origin/main)
+            if [[ ${main} != "${tested}" ]]; then
+              others=$(git diff --name-only "${tested}" "${main}" | grep -v '^docs/assets/' || true)
+              if git merge-base --is-ancestor "${tested}" "${main}" && [[ -z ${others} ]]; then
+                target="${main}"
+              else
+                echo "::notice title=Screenshots::main has other changes since the tested commit; tagging the tested commit, without this release's screenshots."
+              fi
+            fi
+          fi
+          echo "Tagging ${target}"
+          echo "sha=${target}" >> "$GITHUB_OUTPUT"
+
       - name: Create Release
-        id: create
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.prepare.outputs.version }}
+          TARGET: ${{ steps.target.outputs.sha }}
         run: |
-          TAG_NAME="${{ steps.tag.outputs.version }}"
           echo "Creating release for $TAG_NAME"
 
           # Create tag and release
           gh release create "$TAG_NAME" \
             --title "Release $TAG_NAME" \
             --generate-notes \
-            --target "${{ github.ref_name }}"
-
-  screenshots:
-    name: Screenshots
-    needs: [release]
-    # Releases from main only: the docs show those.
-    if: needs.release.outputs.released == 'true' && github.ref_name == 'main'
-    uses: ./.github/workflows/screenshots.yml
-    with:
-      tag: ${{ needs.release.outputs.version }}
-    secrets:
-      SCREENSHOTS_PAT: ${{ secrets.SCREENSHOTS_PAT }}
+            --target "$TARGET"
