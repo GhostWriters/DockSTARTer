@@ -31,7 +31,7 @@ permissions:
 jobs:
   take:
     name: Take Screenshots
-    uses: GhostWriters/DockSTARTer-Docs/.github/workflows/screenshots.yml@52d4f9bdee0c43377165fd61a401a72411dbcb2d # main
+    uses: GhostWriters/DockSTARTer-Docs/.github/workflows/screenshots.yml@b1c913ae6ed69c4430d35ccaa2a9ef685dcaf1f9 # main
     with:
       set: legacy
       tag: ${{ inputs.tag }}
@@ -69,7 +69,14 @@ jobs:
           set -euo pipefail
           tag="${TAG:-$(gh release view --repo GhostWriters/DockSTARTer --json tagName --jq .tagName)}"
           cp ../screenshots/*.png docs/assets/
-          if [[ -z $(git status --porcelain -- docs/assets) ]]; then
+          # The site records the versions its screenshots show; see its deploy.yml.
+          paths=(docs/assets)
+          if [[ ${REPO} == GhostWriters/DockSTARTer-Docs ]]; then
+            mkdir -p screenshots/versions
+            cp ../screenshots/versions/* screenshots/versions/
+            paths+=(screenshots/versions)
+          fi
+          if [[ -z $(git status --porcelain -- "${paths[@]}") ]]; then
             echo "No screenshots changed."
             exit 0
           fi
@@ -77,7 +84,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -b "${branch}"
-          git add -- docs/assets
+          git add -- "${paths[@]}"
           git commit -q -m "Update the DockSTARTer screenshots for ${tag}"
           git push -f origin "${branch}"
           # A rerun updates the branch of a pull request still open; after a
