@@ -271,6 +271,7 @@ jobs:
     with:
       tag: ${{ needs.prepare.outputs.version }}
       commit: ${{ github.sha }}
+      repos: '["GhostWriters/DockSTARTer"]'
     secrets:
       SCREENSHOTS_PAT: ${{ secrets.SCREENSHOTS_PAT }}
 
@@ -328,3 +329,16 @@ jobs:
             --title "Release $TAG_NAME" \
             --generate-notes \
             --target "$TARGET"
+
+  docs-screenshots:
+    name: Docs Screenshots
+    needs: [prepare, screenshots, release]
+    # Only once the release is out, so the site never shows one that failed.
+    if: always() && needs.release.result == 'success' && needs.screenshots.result == 'success'
+    uses: ./.github/workflows/screenshots.yml
+    with:
+      tag: ${{ needs.prepare.outputs.version }}
+      repos: '["GhostWriters/DockSTARTer-Docs"]'
+      taken: true
+    secrets:
+      SCREENSHOTS_PAT: ${{ secrets.SCREENSHOTS_PAT }}
