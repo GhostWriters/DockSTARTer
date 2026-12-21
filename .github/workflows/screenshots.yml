@@ -1,7 +1,9 @@
 # Takes DockSTARTer's (legacy_*) screenshots for a release with
 # DockSTARTer-Docs' screenshot workflow, then opens pull requests with the
-# changed ones here and in DockSTARTer-Docs, and merges both. release.yml calls
-# it with a release's commit before tagging, so the tag holds them.
+# changed ones here and in DockSTARTer-Docs, and merges them. release.yml calls
+# it with a release's commit before tagging for this repo, so the tag holds
+# them, and again after the release for DockSTARTer-Docs with the screenshots
+# already taken.
 name: Screenshots
 
 on:
@@ -21,6 +23,14 @@ on:
         description: The commit to take them at, before tag exists
         type: string
         default: ''
+      repos:
+        description: A JSON list of the repositories to open pull requests in
+        type: string
+        default: '["GhostWriters/DockSTARTer", "GhostWriters/DockSTARTer-Docs"]'
+      taken:
+        description: Use the screenshots artifact an earlier job of this run took
+        type: boolean
+        default: false
     secrets:
       SCREENSHOTS_PAT:
         required: true
@@ -31,6 +41,7 @@ permissions:
 jobs:
   take:
     name: Take Screenshots
+    if: ${{ !inputs.taken }}
     uses: GhostWriters/DockSTARTer-Docs/.github/workflows/screenshots.yml@b1c913ae6ed69c4430d35ccaa2a9ef685dcaf1f9 # main
     with:
       set: legacy
@@ -40,11 +51,13 @@ jobs:
   pull-request:
     name: Open Pull Request
     needs: [take]
+    if: ${{ !cancelled() && (needs.take.result == 'success' || inputs.taken) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        repo: [GhostWriters/DockSTARTer, GhostWriters/DockSTARTer-Docs]
+        # A manual run has no repos input.
+        repo: ${{ fromJSON(inputs.repos || '["GhostWriters/DockSTARTer", "GhostWriters/DockSTARTer-Docs"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
