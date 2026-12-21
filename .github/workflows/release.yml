@@ -320,14 +320,23 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ needs.prepare.outputs.version }}
           TARGET: ${{ steps.target.outputs.sha }}
+          BRANCH: ${{ github.ref_name }}
         run: |
           echo "Creating release for $TAG_NAME"
+
+          # Releases from other branches are pre-releases, so main's stays the
+          # latest.
+          flags=()
+          if [[ ${BRANCH} != main ]]; then
+            flags+=(--prerelease)
+          fi
 
           # Create tag and release
           gh release create "$TAG_NAME" \
             --title "Release $TAG_NAME" \
             --generate-notes \
-            --target "$TARGET"
+            --target "$TARGET" \
+            "${flags[@]}"
 
   docs-screenshots:
     name: Docs Screenshots
