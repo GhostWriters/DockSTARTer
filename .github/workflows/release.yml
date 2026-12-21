@@ -264,14 +264,15 @@ jobs:
   screenshots:
     name: Screenshots
     needs: [prepare]
-    # Releases from main only: the docs show those. Taken before the tag, at
-    # the tested commit, so the tag holds them.
-    if: always() && needs.prepare.result == 'success' && github.ref_name == 'main'
+    # Into the release's branch, taken before the tag at the tested commit,
+    # so the tag holds them.
+    if: always() && needs.prepare.result == 'success'
     uses: ./.github/workflows/screenshots.yml
     with:
       tag: ${{ needs.prepare.outputs.version }}
       commit: ${{ github.sha }}
       repos: '["GhostWriters/DockSTARTer"]'
+      base: ${{ github.ref_name }}
     secrets:
       SCREENSHOTS_PAT: ${{ secrets.SCREENSHOTS_PAT }}
 
@@ -287,8 +288,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The screenshots' merge into main, when it added only them to the
-      # tested commit; otherwise the tested commit itself.
+      # The screenshots' merge into the release's branch, when it added only
+      # them to the tested commit; otherwise the tested commit itself.
       - name: Choose the commit to tag
         id: target
         env:
@@ -298,19 +299,17 @@ jobs:
           set -euo pipefail
           tested=$(git rev-parse HEAD)
           target="${tested}"
-          if [[ ${BRANCH} == main ]]; then
-            if [[ ${SCREENSHOTS} != success ]]; then
-              echo "::warning title=Screenshots::The screenshots ${SCREENSHOTS}; the tag may not hold this release's."
-            fi
-            git fetch -q origin main
-            main=$(git rev-parse origin/main)
-            if [[ ${main} != "${tested}" ]]; then
-              others=$(git diff --name-only "${tested}" "${main}" | grep -v '^docs/assets/' || true)
-              if git merge-base --is-ancestor "${tested}" "${main}" && [[ -z ${others} ]]; then
-                target="${main}"
-              else
-                echo "::notice title=Screenshots::main has other changes since the tested commit; tagging the tested commit, without this release's screenshots."
-              fi
+          if [[ ${SCREENSHOTS} != success ]]; then
+            echo "::warning title=Screenshots::The screenshots ${SCREENSHOTS}; the tag may not hold this release's."
+          fi
+          git fetch -q origin "${BRANCH}"
+          head=$(git rev-parse FETCH_HEAD)
+          if [[ ${head} != "${tested}" ]]; then
+            others=$(git diff --name-only "${tested}" "${head}" | grep -v '^docs/assets/' || true)
+            if git merge-base --is-ancestor "${tested}" "${head}" && [[ -z ${others} ]]; then
+              target="${head}"
+            else
+              echo "::notice title=Screenshots::${BRANCH} has other changes since the tested commit; tagging the tested commit, without this release's screenshots."
             fi
           fi
           echo "Tagging ${target}"
@@ -333,8 +332,9 @@ jobs:
   docs-screenshots:
     name: Docs Screenshots
     needs: [prepare, screenshots, release]
-    # Only once the release is out, so the site never shows one that failed.
-    if: always() && needs.release.result == 'success' && needs.screenshots.result == 'success'
+    # Releases from main only, once out, so the site never shows one that
+    # failed.
+    if: always() && github.ref_name == 'main' && needs.release.result == 'success' && needs.screenshots.result == 'success'
     uses: ./.github/workflows/screenshots.yml
     with:
       tag: ${{ needs.prepare.outputs.version }}

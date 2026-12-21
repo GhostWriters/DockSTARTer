@@ -27,6 +27,10 @@ on:
         description: A JSON list of the repositories to open pull requests in
         type: string
         default: '["GhostWriters/DockSTARTer", "GhostWriters/DockSTARTer-Docs"]'
+      base:
+        description: The branch the pull requests go into
+        type: string
+        default: main
       taken:
         description: Use the screenshots artifact an earlier job of this run took
         type: boolean
@@ -64,6 +68,7 @@ jobs:
         with:
           repository: ${{ matrix.repo }}
           token: ${{ secrets.SCREENSHOTS_PAT }}
+          ref: ${{ inputs.base || 'main' }}
           path: repo
 
       - name: Download the screenshots
@@ -78,6 +83,7 @@ jobs:
           GH_TOKEN: ${{ secrets.SCREENSHOTS_PAT }}
           REPO: ${{ matrix.repo }}
           TAG: ${{ inputs.tag }}
+          BASE: ${{ inputs.base || 'main' }}
         run: |
           set -euo pipefail
           tag="${TAG:-$(gh release view --repo GhostWriters/DockSTARTer --json tagName --jq .tagName)}"
@@ -103,7 +109,7 @@ jobs:
           # A rerun updates the branch of a pull request still open; after a
           # merge it opens a new one.
           if [[ -z $(gh pr list --repo "${REPO}" --head "${branch}" --state open --json number --jq '.[].number') ]]; then
-            gh pr create --repo "${REPO}" --base main --head "${branch}" \
+            gh pr create --repo "${REPO}" --base "${BASE}" --head "${branch}" \
               --title "Update the DockSTARTer screenshots for ${tag}" \
               --body "Taken by the Screenshots workflow for DockSTARTer ${tag}, with the tapes in DockSTARTer-Docs."
           fi
