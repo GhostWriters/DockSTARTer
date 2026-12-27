@@ -42,9 +42,9 @@ docker_compose() {
 				NoNotice="Not stopping and removing: ${AppName}."
 				YesNotice="Stopping and removing ${AppName}."
 			else
-				Question="Stop and remove containers, networks, volumes, and images created by {{|ApplicationName|}}${APPLICATION_NAME}?"
-				NoNotice="Not stopping and removing containers, networks, volumes, and images created by {{|ApplicationName|}}${APPLICATION_NAME}."
-				YesNotice="Stopping and removing containers, networks, volumes, and images created by {{|ApplicationName|}}${APPLICATION_NAME}."
+				Question="Stop and remove containers and networks created by {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}}?"
+				NoNotice="Not stopping and removing containers and networks created by {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}}."
+				YesNotice="Stopping and removing containers and networks created by {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}}."
 			fi
 			ComposeCommand[0]="down --remove-orphans ${APPNAME-}"
 			;;

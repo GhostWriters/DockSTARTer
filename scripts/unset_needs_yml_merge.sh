@@ -16,9 +16,12 @@ unset_needs_yml_merge() {
 	local -a EnabledApps
 	run_script 'app_list_enabled_into_array' EnabledApps
 	for AppName in "${EnabledApps[@]-}"; do
-		local AppEnvFile
-		run_script 'app_env_file_into' AppEnvFile "${AppName}"
-		make_timestamp_file "${AppEnvFile}"
+		if [[ -z ${AppName} ]]; then
+			continue
+		fi
+		local -a AppEnvFiles
+		run_script 'appvars_filepaths_into' AppEnvFiles "${AppName}"
+		make_timestamp_file "${AppEnvFiles[@]}"
 	done
 }
 

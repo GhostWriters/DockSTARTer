@@ -11,7 +11,7 @@ env_set_literal() {
 	# env_set_literal APPNAME:SET_VAR NEW_VAL
 	#
 	# Sets the variable "SET_VAR"  If no "VAR_FILE" is given, uses the global .env file
-	# If "APPNAME:" is provided, gets variable from ".env.app.appname"
+	# If "APPNAME:" is provided, sets the variable in ".env.app.appname"
 	local SET_VAR=${1-}
 	local NEW_VAL=${2-}
 	local VAR_FILE=${3:-$COMPOSE_ENV}
@@ -21,7 +21,7 @@ env_set_literal() {
 		return
 	fi
 
-	if [[ ${SET_VAR} =~ ^[A-Za-z0-9_]+: ]]; then
+	if [[ ${SET_VAR} == *":"* ]]; then
 		# SET_VAR is in the form of "APPNAME:VARIABLE", set new file to use
 		local APPNAME=${SET_VAR%%:*}
 		run_script 'app_env_file_into' VAR_FILE "${APPNAME}"
@@ -31,7 +31,9 @@ env_set_literal() {
 		# VAR_FILE does not exist, create it
 		touchfile "${VAR_FILE}"
 	fi
-	${SED} -i "/^\s*${SET_VAR}\s*=/d" "${VAR_FILE}" || true
+	# The second command ends the last line with a newline if it has none
+	# shellcheck disable=SC1003,SC2016 # The $ and \ are for sed.
+	${SED} -i -e "/^\s*${SET_VAR}\s*=/d" -e '$a\' "${VAR_FILE}" || true
 	echo "${SET_VAR}=${NEW_VAL}" >> "${VAR_FILE}" ||
 		fatal \
 			"Failed to set {{|Var|}}${SET_VAR}=${NEW_VAL}{{[-]}}" \

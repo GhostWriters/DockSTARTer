@@ -27,7 +27,7 @@ appvars_create() {
 			run_script 'app_instance_file_into' AppDefaultGlobalEnvFile "${appname}" ".env"
 
 			info "Creating environment variables for '${StyledAppName}'."
-			if ! run_script 'env_var_exists' "${APPNAME}_ENABLED"; then
+			if ! run_script 'env_var_exists' "${APPNAME}__ENABLED"; then
 				run_script 'env_migrate' "${APPNAME}_ENABLED" "${APPNAME}__ENABLED"
 			fi
 			if ! run_script 'app_is_added' "${AppName}"; then

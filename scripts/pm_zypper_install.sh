@@ -57,7 +57,6 @@ detect_packages() {
 	"${Command[@]}" 2> /dev/null | while IFS= read -r line; do
 		if [[ ${line} =~ ${RegEx_XML} ]]; then
 			local Package="${BASH_REMATCH[1]}"
-			notice "${Package} =~ ${RegEx_Package_Blacklist}"
 			if [[ ! ${Package} =~ ${RegEx_Package_Blacklist} ]]; then
 				echo "${Package}"
 			fi

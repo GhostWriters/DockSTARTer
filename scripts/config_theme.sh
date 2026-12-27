@@ -85,6 +85,10 @@ config_theme() {
 				done
 			fi
 		fi
+	elif [[ ${ThemeName} != file:* && ${ThemeName} != "$(get_toml_val_string "${APPLICATION_TOML_FILE}" "ui.theme")" ]] && ! run_script 'theme_exists' "${ThemeName}"; then
+		# Only the configured theme can come from the cached copy when its file is gone
+		error "{{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} theme '{{|Theme|}}${ThemeName}{{[-]}}' does not exist."
+		return 1
 	fi
 
 	local ThemeArchive

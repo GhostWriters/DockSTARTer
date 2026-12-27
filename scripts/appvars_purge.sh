@@ -17,8 +17,8 @@ appvars_purge() {
 		local StyledAppName
 		run_script 'app_styled_name_into' StyledAppName "${appname}" "${AppName}"
 
-		local -a CurrentGlobalVars DefaultGlobalVars GlobalVarsToRemove GlobalLinesToRemove
-		local GlobalVarsRegex
+		local -a CurrentGlobalVars=() DefaultGlobalVars=() GlobalVarsToRemove=() GlobalLinesToRemove=()
+		local GlobalVarsRegex=''
 
 		run_script 'appvars_list_into_array' CurrentGlobalVars "${appname}"
 		if [[ -n ${CurrentGlobalVars-} ]]; then
@@ -34,7 +34,7 @@ appvars_purge() {
 				IFS='|'
 				GlobalVarsRegex="${GlobalVarsToRemove[*]}"
 			}
-			readarray -t GlobalLinesToRemove <<< "$(${GREP} -P "^\s*${GlobalVarsRegex}\s*=" "${COMPOSE_ENV}" || true)"
+			readarray -t GlobalLinesToRemove <<< "$(${GREP} -P "^\s*(${GlobalVarsRegex})\s*=" "${COMPOSE_ENV}" || true)"
 		fi
 
 		# A multi-service app can have more than one ".env.app.*" file --
@@ -61,7 +61,7 @@ appvars_purge() {
 			[[ -n ${CurrentAppEnvVars-} ]] || continue
 
 			local AppDefaultAppEnvFile
-			local FileTemplate="${AppFileName/"${appname}"/\*}"
+			local FileTemplate=".env.app.*${QualifiedAppName#"${appname}"}"
 			run_script 'app_instance_file_into' AppDefaultAppEnvFile "${appname}" "${FileTemplate}"
 			run_script 'env_var_list_into_array' DefaultAppEnvVars "${AppDefaultAppEnvFile}"
 			readarray -t AppEnvVarsToRemove <<< "$(
@@ -76,7 +76,7 @@ appvars_purge() {
 				AppEnvVarsRegex="${AppEnvVarsToRemove[*]}"
 			}
 			local -a AppEnvLinesToRemove
-			readarray -t AppEnvLinesToRemove <<< "$(${GREP} -P "^\s*${AppEnvVarsRegex}\s*=" "${AppEnvFile}" || true)"
+			readarray -t AppEnvLinesToRemove <<< "$(${GREP} -P "^\s*(${AppEnvVarsRegex})\s*=" "${AppEnvFile}" || true)"
 			[[ -n ${AppEnvLinesToRemove[*]-} ]] || continue
 
 			AppFileQualifiedNames+=("${QualifiedAppName}")
@@ -123,7 +123,7 @@ appvars_purge() {
 				${SED} -i -E "/^\s*(${GlobalVarsRegex})\s*=/d" "${COMPOSE_ENV}" ||
 					fatal \
 						"Failed to purge '${StyledAppName}' variables." \
-						"Failing command: {{|FailingCommand|}}${SED} -i -E \"/^\\\*(${GlobalVarsRegex})\\\*/d\" \"${COMPOSE_ENV}\""
+						"Failing command: {{|FailingCommand|}}${SED} -i -E \"/^\\s*(${GlobalVarsRegex})\\s*=/d\" \"${COMPOSE_ENV}\""
 			fi
 			for QualifiedAppName in "${AppFileQualifiedNames[@]}"; do
 				local AppEnvFile="${AppEnvFileByName["${QualifiedAppName}"]}"
@@ -135,7 +135,7 @@ appvars_purge() {
 				${SED} -i -E "/^\s*(${AppEnvVarsRegex})\s*=/d" "${AppEnvFile}" ||
 					fatal \
 						"Failed to purge '${StyledAppName}' variables." \
-						"Failing command: {{|FailingCommand|}}${SED} -i -E \"/^\\\*(${AppEnvVarsRegex})\\\*/d\" \"${AppEnvFile}\""
+						"Failing command: {{|FailingCommand|}}${SED} -i -E \"/^\\s*(${AppEnvVarsRegex})\\s*=/d\" \"${AppEnvFile}\""
 			done
 		else
 			info "Keeping '${StyledAppName}' variables."

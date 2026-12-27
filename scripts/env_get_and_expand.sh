@@ -20,7 +20,7 @@ env_get_and_expand() {
 	if [[ -z ${String} ]]; then
 		return
 	fi
-	expand_vars_using_varfile "${String}" "${VarName}" "${VarFile}" "${@}"
+	run_script 'expand_vars_using_varfile' "${String}" "${VarName}" "${VarFile}" "${@}"
 }
 
 test_env_get_and_expand() {

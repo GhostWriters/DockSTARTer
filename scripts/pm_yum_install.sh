@@ -44,7 +44,8 @@ detect_packages() {
 		info "Installing '{{|Folder|}}repoquery{{[-]}}'."
 		Command="sudo yum -y install yum-utils"
 		notice "Running: {{|RunningCommand|}}${Command}{{[-]}}"
-		eval "${REDIRECT}${Command}" ||
+		# The output of this function is the list of packages
+		eval "${REDIRECT}${Command}" >&2 ||
 			fatal \
 				"Failed to install '{{|Folder|}}repoquery{{[-]}}' from yum." \
 				"Failing command: {{|FailingCommand|}}${Command}"

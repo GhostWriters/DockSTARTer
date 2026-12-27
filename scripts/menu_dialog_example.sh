@@ -63,7 +63,7 @@ menu_dialog_example() {
 		"Variable File Comment" "{{|LineComment|}}### A comment in the variable file" "${Helpline}"
 		"Variable File Other" "{{|LineOther|}}Any other line in the file" "${Helpline}"
 		"Variable File Variable" "{{|LineVar|}}VarName='Default Value'" "${Helpline}"
-		"Variable File Mofified" "{{|ModifiedText|}}VarName='Modified Value'" "${Helpline}"
+		"Variable File Modified" "{{|ModifiedText|}}VarName='Modified Value'" "${Helpline}"
 		"Variable File Add" "{{|LineAddVariable|}}<ADD VARIABLE>" "${Helpline}"
 		"" "" "${Helpline}"
 		"" "" "${Helpline}"
@@ -92,5 +92,5 @@ menu_dialog_example() {
 }
 
 test_menu_dialog_example() {
-	warn "CI does not test theme_exists."
+	warn "CI does not test menu_dialog_example."
 }

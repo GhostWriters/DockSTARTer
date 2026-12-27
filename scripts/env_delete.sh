@@ -11,7 +11,7 @@ env_delete() {
 	local DELETE_VAR=${1-}
 	local VAR_FILE=${2:-$COMPOSE_ENV}
 
-	if [[ ${DELETE_VAR} =~ ^[A-Za-z0-9_]+: ]]; then
+	if [[ ${DELETE_VAR} == *":"* ]]; then
 		# SET_VAR is in the form of "APPNAME:VARIABLE", set new file to use
 		local AppName=${DELETE_VAR%%:*}
 		run_script 'app_env_file_into' VAR_FILE "${AppName}"

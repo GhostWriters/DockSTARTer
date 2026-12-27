@@ -3,7 +3,7 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 enable_app() {
-	# Enable the list of apps given.  Apps will be seperate arguments and/or seperated by spaces
+	# Enable the list of apps given.  Apps will be separate arguments and/or separated by spaces
 	local -a AppList
 	IFS=$' \t\n\r' read -d '' -ra AppList <<< "${*^^}" || true
 	for APPNAME in "${AppList[@]}"; do
@@ -12,7 +12,7 @@ enable_app() {
 		local StyledAppName
 		run_script 'app_styled_name_into' StyledAppName "${APPNAME}" "${AppName}"
 		if run_script 'app_is_builtin' "${APPNAME}"; then
-			EnabledVar="${APPNAME}__ENABLED"
+			local EnabledVar="${APPNAME}__ENABLED"
 			info "Enabling application '${StyledAppName}'"
 			notice "Setting variable in {{|File|}}${COMPOSE_ENV}{{[-]}}:"
 			notice "   {{|Var|}}${EnabledVar}='true'{{[-]}}"

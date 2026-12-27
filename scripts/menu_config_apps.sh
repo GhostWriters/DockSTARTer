@@ -5,7 +5,7 @@ IFS=$'\n\t'
 menu_config_apps() {
 	local Title="Configure Applications"
 
-	local AddAplicationText='<ADD APPLICATION>'
+	local AddApplicationText='<ADD APPLICATION>'
 
 	local LastAppChoice=""
 	while true; do
@@ -24,7 +24,7 @@ menu_config_apps() {
 				AppOptions+=("${AppName}" "{{|ListApp|}}${AppDescription}")
 			fi
 		done
-		AppOptions+=("${AddAplicationText}" "")
+		AppOptions+=("${AddApplicationText}" "")
 		local -a AppChoiceDialog=(
 			"${Title}"
 			"Select the application to configure"
@@ -40,7 +40,7 @@ menu_config_apps() {
 		LastAppChoice=${AppChoice}
 		case ${DIALOG_BUTTONS[AppChoiceButtonPressed]-} in
 			OK) # Select
-				if [[ ${AppChoice} == "${AddAplicationText}" ]]; then
+				if [[ ${AppChoice} == "${AddApplicationText}" ]]; then
 					run_script 'menu_add_app'
 				else
 					run_script 'menu_config_vars' "${AppChoice}"

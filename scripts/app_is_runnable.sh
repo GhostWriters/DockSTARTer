@@ -14,9 +14,14 @@ app_is_runnable() {
 }
 
 test_app_is_runnable() {
-	run_script 'app_is_disabled' WATCHTOWER
-	notice "'app_is_disabled' WATCHTOWER returned $?"
-	run_script 'app_is_disabled' APPTHATDOESNOTEXIST
-	notice "'app_is_disabled' APPTHATDOESNOTEXIST returned $?"
-	#warn "CI does not test app_is_disabled."
+	local -i result=0
+	if ! run_script 'app_is_runnable' WATCHTOWER; then
+		error "WATCHTOWER should be runnable."
+		result=1
+	fi
+	if run_script 'app_is_runnable' APPTHATDOESNOTEXIST; then
+		error "APPTHATDOESNOTEXIST should not be runnable."
+		result=1
+	fi
+	return ${result}
 }

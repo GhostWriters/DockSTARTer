@@ -3,7 +3,7 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 app_status() {
-	# Enable the status of apps given.  Apps will be seperate arguments and/or seperated by spaces
+	# Show the status of the apps given.  Apps will be separate arguments and/or separated by spaces
 	local -a AppList
 	IFS=$' \t\n\r' read -d '' -ra AppList <<< "$*" || true
 	for APPNAME in "${AppList[@]}"; do

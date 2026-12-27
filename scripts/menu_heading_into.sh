@@ -46,7 +46,14 @@ menu_heading_into() {
 	local _mhi_VarIsValid_ _mhi_VarIsUserDefined_
 	local _mhi_VarFile_ _mhi_DefaultVarFile_
 
-	if [[ -n ${_mhi_AppName_-} ]] && ! run_script 'appname_is_valid' "${_mhi_AppName_}"; then
+	# The app name, or the part of the variable name before its colon, may name
+	# one of the app's other files, such as "immich-database"
+	local _mhi_BaseAppName_ _mhi_FileMarker_
+	_mhi_BaseAppName_="${_mhi_AppName_#:}"
+	if [[ ${_mhi_AppName_} == *":" ]]; then
+		run_script 'appname_strip_service_suffix_into' _mhi_BaseAppName_ "${_mhi_AppName_%:}"
+	fi
+	if [[ -n ${_mhi_AppName_-} ]] && ! run_script 'appname_is_valid' "${_mhi_BaseAppName_}"; then
 		_mhi_AppIsValid_=''
 	else
 		if [[ ${_mhi_AppName_-} == ":"* ]]; then
@@ -56,7 +63,9 @@ menu_heading_into() {
 		elif [[ ${_mhi_AppName_-} == *":" ]]; then
 			_mhi_AppName_="${_mhi_AppName_%:*}"
 			run_script 'app_env_file_into' _mhi_VarFile_ "${_mhi_AppName_}"
-			run_script 'app_instance_file_into' _mhi_DefaultVarFile_ "${_mhi_AppName_}" ".env.app.*"
+			_mhi_FileMarker_="${_mhi_AppName_#"${_mhi_BaseAppName_}"}"
+			_mhi_AppName_="${_mhi_BaseAppName_}"
+			run_script 'app_instance_file_into' _mhi_DefaultVarFile_ "${_mhi_AppName_}" ".env.app.*${_mhi_FileMarker_,,}"
 		fi
 		if [[ -n ${_mhi_VarName_-} ]] && run_script 'varname_is_valid' "${_mhi_VarName_}"; then
 			_mhi_VarIsValid_='Y'
@@ -64,7 +73,10 @@ menu_heading_into() {
 				_mhi_AppName_="${_mhi_VarName_%:*}"
 				_mhi_VarName_="${_mhi_VarName_#*:}"
 				run_script 'app_env_file_into' _mhi_VarFile_ "${_mhi_AppName_}"
-				run_script 'app_instance_file_into' _mhi_DefaultVarFile_ "${_mhi_AppName_}" ".env.app.*"
+				run_script 'appname_strip_service_suffix_into' _mhi_BaseAppName_ "${_mhi_AppName_}"
+				_mhi_FileMarker_="${_mhi_AppName_#"${_mhi_BaseAppName_}"}"
+				_mhi_AppName_="${_mhi_BaseAppName_}"
+				run_script 'app_instance_file_into' _mhi_DefaultVarFile_ "${_mhi_AppName_}" ".env.app.*${_mhi_FileMarker_,,}"
 			fi
 			if [[ -z ${_mhi_VarFile_-} ]]; then
 				_mhi_VarFile_="${COMPOSE_ENV}"
@@ -123,10 +135,10 @@ menu_heading_into() {
 						set_screen_size
 						local -i _mhi_ScreenCols_=${COLUMNS}
 						local -i _mhi_TextWidth_=$((_mhi_ScreenCols_ - D["WindowColsAdjust"] - D["TextColsAdjust"] - _mhi_LabelWidth_))
-						local -a _mhi_AppDesciptionArray_
-						readarray -t _mhi_AppDesciptionArray_ < <(wordwrap "${_mhi_AppDescription_}" ${_mhi_TextWidth_})
+						local -a _mhi_AppDescriptionArray_
+						readarray -t _mhi_AppDescriptionArray_ < <(wordwrap "${_mhi_AppDescription_}" ${_mhi_TextWidth_})
 						local _mhi_DescriptionLine_
-						for _mhi_DescriptionLine_ in "${_mhi_AppDesciptionArray_[@]-}"; do
+						for _mhi_DescriptionLine_ in "${_mhi_AppDescriptionArray_[@]-}"; do
 							_mhi_Heading_[Application]+="${_mhi_Indent_}{{|HeadingAppDescription|}}${_mhi_DescriptionLine_}{{[-]}}\n"
 						done
 					fi

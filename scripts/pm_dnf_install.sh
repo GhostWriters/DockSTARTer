@@ -42,7 +42,7 @@ detect_packages() {
 
 	Old_IFS="${IFS}"
 	IFS='|'
-	RegEx_Package_Blacklist="${PM_PACKAGE_BLACKLIST[*]-}"
+	RegEx_Package_Blacklist="^(${PM_PACKAGE_BLACKLIST[*]-})$"
 	IFS="${Old_IFS}"
 
 	local DepsSearch

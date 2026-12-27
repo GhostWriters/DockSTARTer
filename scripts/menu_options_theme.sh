@@ -76,7 +76,7 @@ menu_options_theme() {
 			if [[ -n ${ThemeAuthor["${ConfigValue}"]-} ]]; then
 				ItemText+=" [by ${ThemeAuthor["${ConfigValue}"]}]"
 			fi
-			# Prefix description with user-theme colour if applicable
+			# Prefix description with user-theme color if applicable
 			if [[ ${IsUserTheme[${i}]} == true ]]; then
 				ItemText="{{|ListAppUserDefined|}}${ItemText}"
 			else

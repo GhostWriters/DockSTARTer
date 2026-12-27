@@ -18,5 +18,4 @@ test_menu_heading() {
 	run_script 'menu_heading' '' DOCKER_VOLUME_STORAGE
 	notice ":"
 	run_script 'menu_heading'
-	warn "CI does not test app_is_nondeprecated."
 }

@@ -23,6 +23,10 @@ menu_options_display_engine() {
 
 	local CurrentOption
 	run_script 'config_get_into' CurrentOption ui.display_engine || true
+	local LastChoice="${DialogOption}"
+	if [[ ${OptionValue["${WhiptailOption}"]} == "${CurrentOption}" ]]; then
+		LastChoice="${WhiptailOption}"
+	fi
 
 	while true; do
 		local -a Opts=()

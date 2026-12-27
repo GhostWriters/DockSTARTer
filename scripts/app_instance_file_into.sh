@@ -13,6 +13,12 @@ app_instance_file_into() {
 	local -l _aifi_appname_=${1:-}
 	local _aifi_FilenameTemplate_=${2:-}
 
+	if [[ ${_aifi_appname_} == *"/"* ]]; then
+		# Not an app name, and folders are created and removed by it below
+		_aifi_out_=''
+		return
+	fi
+
 	if [[ ! -d ${INSTANCES_FOLDER} ]]; then
 		mkdir -p "${INSTANCES_FOLDER}" ||
 			fatal \

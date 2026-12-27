@@ -8,15 +8,16 @@ declare -a _dependencies_list=(
 
 app_list_disabled() {
 	local APPNAME_REGEX='[A-Z][A-Z0-9]*(__[A-Z0-9]+)?'
-	local -a DISABLED_APPS
-	local -a BUILTIN_APPS
+	local -a DisabledApps
 
-	readarray -t DISABLED_APPS < <(
-		${GREP} --color=never -o -P "^${APPNAME_REGEX}(?=__ENABLED\s*=(?!(?<quote>['|\"]?)(?i:on|true|yes)\k<quote>))" "${COMPOSE_ENV}" | sort || true
+	readarray -t DisabledApps < <(
+		${GREP} --color=never -o -P "^${APPNAME_REGEX}(?=__ENABLED\s*=(?!(?<quote>['|\"]?)(?i:on|true|yes)\k<quote>))" "${COMPOSE_ENV}" | sort -u || true
 	)
-	run_script 'app_list_builtin_into_array' BUILTIN_APPS
-	local -a COMBINED=("${DISABLED_APPS[@]}" "${BUILTIN_APPS[@]}")
-	printf "%s\n" "${COMBINED[@]}" | sort | uniq -d
+	for AppName in "${DisabledApps[@]-}"; do
+		if run_script 'app_is_builtin' "${AppName}"; then
+			echo "${AppName}"
+		fi
+	done
 }
 
 test_app_list_disabled() {

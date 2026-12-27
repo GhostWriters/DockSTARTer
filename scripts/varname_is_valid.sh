@@ -20,7 +20,7 @@ varname_is_valid() {
 			;;
 		"_GLOBAL_")
 			# _GLOBAL_
-			# Accepts a global variable.  It connot be a variable for an app
+			# Accepts a global variable.  It cannot be a variable for an app
 			if run_script 'varname_is_valid' "${VarName}" "_BARE_"; then
 				local DetectedApp
 				run_script 'varname_to_appname_into' DetectedApp "${VarName}"

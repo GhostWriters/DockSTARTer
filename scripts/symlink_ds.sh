@@ -24,7 +24,7 @@ symlink_ds() {
 			sudo rm -f "${SymlinkTarget}" &> /dev/null || true
 		fi
 		if [[ ! -L ${SymlinkTarget} ]]; then
-			info "Creating '{{|File|}}${SymlinkTarget}{{[-]}}' symbolic link for {{|ApplicationName|}}${APPLICATION_NAME}."
+			info "Creating '{{|File|}}${SymlinkTarget}{{[-]}}' symbolic link for {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}}."
 			mkdir -p "${Folder}" &> /dev/null || true
 			sudo ln -s "${SCRIPTNAME}" "${SymlinkTarget}" &> /dev/null || true
 		fi
@@ -47,7 +47,7 @@ path_order() {
 	# Re-arrange the folders to the order they are listed in the PATH variable
 	local -a FoldersArray=("$@")
 	local -a PathArray
-	readarray -d ':' -t PathArray <<< "${PATH}"
+	IFS=':' read -ra PathArray <<< "${PATH}"
 	for path_index in "${!PathArray[@]}"; do
 		local PathFolder="${PathArray[path_index]}"
 		local Folder

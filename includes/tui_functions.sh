@@ -36,7 +36,7 @@ declare -ragx DIALOG_BUTTONS=(
 	[DIALOG_ESC]="ESC"
 )
 
-declare -agx WHIPTAIL_OPTIONS=''
+declare -agx WHIPTAIL_OPTIONS=()
 
 declare -gx BACKTITLE=''
 
@@ -376,7 +376,7 @@ _dialog_parse_options_() {
 			*) break ;;
 		esac
 		shift
-		((_dpo_cnt_++))
+		_dpo_cnt_=$((_dpo_cnt_ + 1))
 	done
 	if [[ _dpo_exit_btn_ -eq 1 ]]; then
 		_DIALOG_EXIT_BUTTON_=1
@@ -427,7 +427,7 @@ _whiptail_parse_options_() {
 			*) break ;;
 		esac
 		shift
-		((_wpo_cnt_++))
+		_wpo_cnt_=$((_wpo_cnt_ + 1))
 	done
 }
 
@@ -782,7 +782,7 @@ whiptail_inputbox() {
 	shift || true
 	local Message="${1-}"
 	shift || true
-	local -a DialogOptions=()
+	local -a WhiptailOptions=()
 	local -i Maximized=0
 
 	local -i _n_=0

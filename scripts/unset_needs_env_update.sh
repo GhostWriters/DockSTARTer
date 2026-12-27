@@ -15,9 +15,14 @@ unset_needs_env_update() {
 			if [[ -z ${AppName} ]]; then
 				continue
 			fi
+			local -a AppEnvFiles
+			run_script 'appvars_filepaths_into' AppEnvFiles "${AppName}"
 			local AppEnvFile
-			run_script 'app_env_file_into' AppEnvFile "${AppName}"
-			run_script 'unset_needs_env_update' "${AppEnvFile}"
+			for AppEnvFile in "${AppEnvFiles[@]}"; do
+				if [[ -f ${AppEnvFile} ]]; then
+					run_script 'unset_needs_env_update' "${AppEnvFile}"
+				fi
+			done
 		done
 		return
 	fi
@@ -57,7 +62,7 @@ unset_needs_env_update() {
 		# Record the app's template-default dependency (see needs_env_update).
 		if ! run_script 'app_is_user_defined' "${APPNAME}"; then
 			local AppDefaultFile
-			run_script 'app_instance_file_into' AppDefaultFile "${APPNAME}" ".env.app.*"
+			run_script 'app_instance_file_into' AppDefaultFile "${APPNAME}" ".env.app.*${filename#".env.app.${APPNAME,,}"}"
 			if [[ -n ${AppDefaultFile} && -f ${AppDefaultFile} ]]; then
 				cp -a "${AppDefaultFile}" "${timestamps_folder}/${filename}_template"
 			fi

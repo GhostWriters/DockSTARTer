@@ -2,10 +2,6 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-#!/usr/bin/env bash
-set -Eeuo pipefail
-IFS=$'\n\t'
-
 declare -a _dependencies_list=(
 	grep
 )
@@ -41,7 +37,7 @@ appfolders_create() {
 					mkdir -p "${Folder}" ||
 						warn \
 							"Could not create folder '{{|Folder|}}${Folder}{{[-]}}'" \
-							"Failing command: {{|FailingCommand|}}mkdir -p  \"${Folder}\""
+							"Failing command: {{|FailingCommand|}}mkdir -p \"${Folder}\""
 					if [[ -d ${Folder} ]]; then
 						run_script 'set_permissions' "${Folder}"
 					fi
@@ -55,5 +51,5 @@ test_appfolders_create() {
 	run_script 'appfolders_create' WATCHTOWER
 	run_script 'appfolders_create' AUDIOBOOKSHELF
 	run_script 'appfolders_create' APPTHATDOESNOTEXIST
-	#warn "CI does not test appfolers_create."
+	#warn "CI does not test appfolders_create."
 }

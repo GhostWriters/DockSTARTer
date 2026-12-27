@@ -147,6 +147,7 @@ parse_arguments() {
 							config-global | global) ;&
 							options) ;&
 							options-display | display) ;&
+							options-display-engine | display-engine) ;&
 							options-theme | theme)
 								CurrentCommand+=("${MenuCommand}")
 								OPTIND+=1
@@ -203,8 +204,11 @@ parse_arguments() {
 						CurrentCommand+=("${!OPTIND}")
 						OPTIND+=1
 					else
-						cmdline_error "$(printf "'%s' requires a theme name." "${OPTION}")"
-						break
+						cmdline_error \
+							"${OPTION}" \
+							"Command %c requires a theme name." \
+							"${ParsedArgs[@]}" "${CurrentFlags[@]}" "${CurrentCommand[@]}"
+						exit 1
 					fi
 					# Optional destination dir
 					if [[ ${OPTIND} -le $# && ${!OPTIND} != "-"* ]]; then
@@ -251,8 +255,8 @@ parse_arguments() {
 					break
 					;;
 
-				# --command=parameter1,[paremeter2]
-				--env-set=* | env-set-lower=*)
+				# --command=parameter1,[parameter2]
+				--env-set=* | --env-set-lower=*)
 					local Command="${OPTION%%=*}="
 					local Param="${OPTION#*=}"
 					if [[ ${Param} != *","* ]]; then
@@ -355,11 +359,6 @@ parse_arguments() {
 
 				-\?)
 					# Unknown '-o'
-					local PreviousArgsString
-					local -a ArgsList
-					IFS=' ' read -ra ArgsList <<< "${APPLICATION_COMMAND} ${ParsedArgs[*]-}"
-					printf -v PreviousArgsString '%s ' "${ArgsList[@]}"
-					PreviousArgsString="${PreviousArgsString% }"
 					cmdline_error \
 						"" \
 						"Invalid option %o" \
@@ -379,11 +378,6 @@ parse_arguments() {
 
 		if [[ OPTIND -eq 1 && ${OPTIND} -le $# ]]; then
 			# Unknown 'option'
-			local PreviousArgsString
-			local -a ArgsList
-			IFS=' ' read -ra ArgsList <<< "${APPLICATION_COMMAND} ${ParsedArgs[*]-}"
-			printf -v PreviousArgsString '%s ' "${ArgsList[@]}"
-			PreviousArgsString="${PreviousArgsString% }"
 			cmdline_error \
 				"" \
 				"Invalid option %o" \
@@ -546,9 +540,11 @@ run_command() {
 		["env"]="menu_config_vars"
 	)
 	MenuCommandEnvCreate+=(
+		["config-global"]=1
 		["global"]=1
 	)
 	MenuCommandEnvBackup+=(
+		["config-global"]=1
 		["global"]=1
 	)
 	CommandRequireDialog+=(
@@ -608,7 +604,9 @@ run_command() {
 		["--env-get-literal="]="Get Literal Value of Variable"
 		["--env-get-lower-literal="]="Get Literal Value of Variable"
 		["--env-set"]="Set Value of Variable"
+		["--env-set="]="Set Value of Variable"
 		["--env-set-lower"]="Set Value of Variable"
+		["--env-set-lower="]="Set Value of Variable"
 		["-l"]="List All Applications"
 		["--list"]="List All Applications"
 		["--list-builtin"]="List Builtin Applications"
@@ -828,7 +826,7 @@ run_command() {
 					config-apps | apps) ;&
 					config-app-select | app-select | select) ;&
 					config-global | global) ;&
-					config-display-engine | display-engine) ;&
+					options-display-engine | display-engine) ;&
 					options-display | display) ;&
 					options-theme | theme)
 						if [[ -z ${Script} ]]; then
@@ -1020,10 +1018,10 @@ run_command() {
 			local -i PipeFD PipePID
 			tui_pipe_open PipeFD PipePID "${Title}" "${SubTitle}" ""
 			local -a AppList
-			IFS=$' \t\n\r' read -d '' -ra AppList <<< "${ParamsArray[0]}" || true
+			IFS=$' \t\n\r' read -d '' -ra AppList <<< "${ParamsArray[*]}" || true
 			for AppName in "${AppList[@]}"; do
-				run_script "${Script}" "${AppName}"
-			done >&${PipeFD} 2>&1 || result=$?
+				run_script "${Script}" "${AppName}" || result=$?
+			done >&${PipeFD} 2>&1
 			tui_pipe_close PipeFD PipePID
 			;;
 
@@ -1039,8 +1037,8 @@ run_command() {
 			local -i PipeFD PipePID
 			tui_pipe_open PipeFD PipePID "${Title}" "${SubTitle}" ""
 			for VarName in "${ParamsArray[@]}"; do
-				run_script "${Script}" "${VarName}"
-			done >&${PipeFD} 2>&1 || result=$?
+				run_script "${Script}" "${VarName}" || result=$?
+			done >&${PipeFD} 2>&1
 			tui_pipe_close PipeFD PipePID
 			;;
 
@@ -1132,10 +1130,10 @@ set_flags() {
 					declare -gx PROMPT="GUI"
 				else
 					warn \
-						"The '{{|UserCommand|}}${APPLICATION_COMMAND} ${flag}{{[-]}}' option requires the '{{|Folder|}}dialog$}NC}' or '{{|Folder|}}whiptail$}NC}' command to be installed." \
+						"The '{{|UserCommand|}}${APPLICATION_COMMAND} ${flag}{{[-]}}' option requires the '{{|Program|}}dialog{{[-]}}' or '{{|Program|}}whiptail{{[-]}}' command to be installed." \
 						"'{{|Program|}}dialog{{[-]}}' or '{{|Program|}}whiptail{{[-]}}' command not found. Run '{{|UserCommand|}}${APPLICATION_COMMAND} -i{{[-]}}' to install all dependencies." \
 						"" \
-						"Coninuing without '{{|UserCommand|}}${flag}{{[-]}}' option."
+						"Continuing without '{{|UserCommand|}}${flag}{{[-]}}' option."
 				fi
 				;;
 			-v | --verbose)
@@ -1176,7 +1174,7 @@ cmdline_error() {
 	local -a FailingCommandLineArray=("${APPLICATION_COMMAND}" "${@}")
 
 	local FailingCommandLine FailingOption
-	local FormattedFailingCommandLine FormattedFailingCommand
+	local FormattedFailingCommandLine FormattedFailingCommand FormattedFailingOption
 	local FailingMessage
 
 	FailingCommandLine=$(
@@ -1190,9 +1188,8 @@ cmdline_error() {
 	FormattedFailingCommand="'{{|UserCommand|}}${FailingCommand}{{[-]}}'"
 	FormattedFailingOption="'{{|UserCommand|}}${FailingOption}{{[-]}}'"
 
-	FailingMessage="$(
-		sed "s/%c/${FormattedFailingCommand}/g ; s/%o/${FormattedFailingOption}/g" <<< "${Message}"
-	)"
+	FailingMessage="${Message//%c/"${FormattedFailingCommand}"}"
+	FailingMessage="${FailingMessage//%o/"${FormattedFailingOption}"}"
 
 	local PrefixString="'${FailingCommandLine}"
 	if [[ -n ${FailingCommandLine} ]]; then

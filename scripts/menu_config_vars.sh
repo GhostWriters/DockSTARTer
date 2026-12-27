@@ -50,7 +50,7 @@ menu_config_vars() {
 		local -a CurrentValueOnLine=()
 		local -a LineColor=()
 		local -i LineNumber=0
-		local FirstVarLine
+		local FirstVarLine=''
 
 		# Add lines from global .env file to the dialog
 		if [[ -n ${APPNAME-} ]]; then
@@ -84,8 +84,8 @@ menu_config_vars() {
 				# Line is a comment
 				LineColor[LineNumber]="{{|LineComment|}}"
 			else
-				# Line is an unknowwn line
-				LineColor[LineNumber]="{{|LineAddVariable|}}"
+				# Line is an unknown line
+				LineColor[LineNumber]="{{|LineOther|}}"
 			fi
 		done
 		LineNumber+=1
@@ -173,7 +173,7 @@ menu_config_vars() {
 						# Line is a comment
 						LineColor[LineNumber]="{{|LineComment|}}"
 					else
-						# Line is an unknowwn line
+						# Line is an unknown line
 						LineColor[LineNumber]="{{|LineOther|}}"
 					fi
 				done
@@ -199,7 +199,7 @@ menu_config_vars() {
 		done
 		if [[ -z ${LastLineChoice-} ]]; then
 			# Set the default line to the first line with a variable on it
-			LastLineChoice="$(printf "%0${PadSize}d" "${FirstVarLine}")"
+			LastLineChoice="$(printf "%0${PadSize}d" "${FirstVarLine:-1}")"
 		elif [[ $((10#${LastLineChoice})) -gt ${TotalLines} ]]; then
 			LastLineChoice="$(printf "%0${PadSize}d" "${TotalLines}")"
 		fi
@@ -255,17 +255,16 @@ menu_config_vars() {
 							local -i PipeFD PipePID
 							tui_pipe_open PipeFD PipePID "{{|TitleSuccess|}}Deleting Variable" "${DialogHeading}" "${DIALOGTIMEOUT}"
 							{
+								run_script 'env_backup'
 								run_script 'env_delete' "${VarName}"
 								if [[ -n ${APPNAME-} ]]; then
 									if ! run_script 'app_is_user_defined' "${APPNAME}"; then
-										run_script 'env_backup'
 										run_script 'appvars_migrate' "${APPNAME}"
 										run_script 'appvars_create' "${APPNAME}"
 										run_script 'env_update'
 										run_script 'env_sanitize'
 									fi
 								else
-									run_script 'env_backup'
 									run_script 'appvars_migrate_enabled_lines'
 									run_script 'env_sanitize'
 									run_script 'env_update'
@@ -277,7 +276,7 @@ menu_config_vars() {
 					fi
 					;;
 				CANCEL | ESC) # Back
-					return
+					break 2
 					;;
 				*)
 					invalid_tui_button ${LineDialogButtonPressed}

@@ -31,7 +31,8 @@ menu_value_prompt() {
 		if [[ ${VarName} == *":"* ]]; then
 			VarType="APPENV"
 			CleanVarName=${VarName#*:}
-			VarName="${APPNAME}:${CleanVarName}"
+			# The part before the colon may name one of the app's other files
+			VarName="${VarName%%:*}:${CleanVarName}"
 		else
 			VarType="APP"
 		fi
@@ -50,7 +51,7 @@ menu_value_prompt() {
 	local -A OptionHelpLine=()
 	local -A OptionValue=()
 	run_script 'env_get_literal_into' OptionValue["${OriginalValueOption}"] "${VarName}"
-	OptionHelpLine["${OriginalValueOption}"]="This is the original value before before entering the editor."
+	OptionHelpLine["${OriginalValueOption}"]="This is the original value before entering the editor."
 	OptionValue["${CurrentValueOption}"]="${OptionValue["${OriginalValueOption}"]}"
 	OptionHelpLine["${CurrentValueOption}"]="This is the value that will be saved when you select Done."
 	OptionHelpLine["${DefaultValueOption}"]="This is the recommended default value."
@@ -327,7 +328,7 @@ menu_value_prompt() {
 		local DialogHeading
 		local CurrentValueHeading="${OptionValue["${CurrentValueOption}"]:-${VarDeletedTag}}"
 		run_script 'menu_heading_into' DialogHeading "${APPNAME}" "${VarName}" "${OptionValue["${OriginalValueOption}"]-}" "${CurrentValueHeading}"
-		local SelectValueMenuText="${DialogHeading}\n\nWhat would you like set for {{|Highlight|}}${CleanVarName}{{[-]}}?${ValueDescription}"
+		local SelectValueMenuText="${DialogHeading}\n\nWhat would you like to set for {{|Highlight|}}${CleanVarName}{{[-]}}?${ValueDescription}"
 		local -a SelectValueDialog=(
 			"${Title}"
 			"${SelectValueMenuText}"
@@ -433,19 +434,24 @@ menu_value_prompt() {
 								if run_script 'question_prompt' --maximized Y "${DialogHeading}\n\n{{|Highlight|}}${OptionValue["${CurrentValueOption}"]}{{[-]}} is not a valid path. Would you like to attempt to create it?" "${Title}"; then
 									#shellcheck disable=SC2034 # (warning): PipePID is passed by name to tui_pipe_open/close via nameref and appears unused to shellcheck.
 									local -i PipeFD PipePID
-									tui_pipe_open PipeFD PipePID "Creating folder and settings permissions" "${OptionValue["${CurrentValueOption}"]}" "${DIALOGTIMEOUT}"
+									tui_pipe_open PipeFD PipePID "Creating folder and setting permissions" "${OptionValue["${CurrentValueOption}"]}" "${DIALOGTIMEOUT}"
 									{
-										{
-											mkdir -p "${StrippedValue}" ||
-												fatal \
-													"Failed to make directory.\n" \
-													"Failing command: {{|FailingCommand|}}mkdir -p \"${StrippedValue}\""
-											run_script 'set_permissions' "${StrippedValue}"
-										} || true
+										if mkdir -p "${StrippedValue}"; then
+											run_script 'set_permissions' "${StrippedValue}" || true
+										else
+											error \
+												"Failed to make directory." \
+												"Failing command: {{|FailingCommand|}}mkdir -p \"${StrippedValue}\""
+										fi
 									} >&${PipeFD} 2>&1
 									tui_pipe_close PipeFD PipePID
-									tui_msgbox "{{|TitleSuccess|}}${Title}" "{{|Highlight|}}${OptionValue["${CurrentValueOption}"]}{{[-]}} folder was created successfully." --maximized
-									ValueValid="true"
+									if [[ -d ${StrippedValue} ]]; then
+										tui_msgbox "{{|TitleSuccess|}}${Title}" "{{|Highlight|}}${OptionValue["${CurrentValueOption}"]}{{[-]}} folder was created successfully." --maximized
+										ValueValid="true"
+									else
+										tui_error "${Title}" "${DialogHeading}\n\n{{|Highlight|}}${OptionValue["${CurrentValueOption}"]}{{[-]}} could not be created. Please try setting {{|Highlight|}}${CleanVarName}{{[-]}} again."
+										ValueValid="false"
+									fi
 								else
 									tui_error "${Title}" "${DialogHeading}\n\n{{|Highlight|}}${OptionValue["${CurrentValueOption}"]}{{[-]}} is not a valid path. Please try setting {{|Highlight|}}${CleanVarName}{{[-]}} again."
 									ValueValid="false"
@@ -454,7 +460,7 @@ menu_value_prompt() {
 							;;
 						P[GU]ID)
 							if [[ ${StrippedValue} =~ ^[0-9]+$ ]]; then
-								if [[ ${StrippedValue} -eq 0 ]]; then
+								if ((10#${StrippedValue} == 0)); then
 									if run_script 'question_prompt' --maximized Y "${DialogHeading}\n\nRunning as {{|Highlight|}}root{{[-]}} is not recommended. Would you like to select a different ID?" "${Title}" ""; then
 										ValueValid="false"
 									else
@@ -470,7 +476,7 @@ menu_value_prompt() {
 							;;
 						*)
 							if [[ ${VarName} =~ ^${APPNAME}__PORT_[0-9]+$ ]]; then
-								if [[ ${StrippedValue} =~ ^[0-9]+$ ]] && [[ ${StrippedValue} -ge 0 ]] && [[ ${StrippedValue} -le 65535 ]]; then
+								if [[ ${StrippedValue} =~ ^[0-9]+$ ]] && ((10#${StrippedValue} <= 65535)); then
 									ValueValid="true"
 								else
 									ValueValid="false"
@@ -490,16 +496,15 @@ menu_value_prompt() {
 							local -i PipeFD PipePID
 							tui_pipe_open PipeFD PipePID "{{|TitleSuccess|}}Deleting Variable" "${DialogHeading}" "${DIALOGTIMEOUT}"
 							{
+								run_script 'env_backup'
 								run_script 'env_delete' "${VarName}"
 								if [[ -n ${APPNAME-} ]]; then
 									if ! run_script 'app_is_user_defined' "${APPNAME}"; then
-										run_script 'env_backup'
 										run_script 'appvars_create' "${APPNAME}"
 										run_script 'env_update'
 										run_script 'env_sanitize'
 									fi
 								else
-									run_script 'env_backup'
 									run_script 'appvars_migrate_enabled_lines'
 									run_script 'env_sanitize'
 									run_script 'env_update'
@@ -509,7 +514,7 @@ menu_value_prompt() {
 							return 0
 						fi
 					elif [[ ${OptionValue["${CurrentValueOption}"]-} == "${OptionValue["${OriginalValueOption}"]-}" ]]; then
-						if run_script 'question_prompt' --maximized N "${DialogHeading}\n\nThe value of {{|Highlight|}}${CleanVarName}{{[-]}} has not been changed, exit anyways?\n" "Save Variable" "${ASSUMEYES:+Y}" "Done" "Back"; then
+						if run_script 'question_prompt' --maximized N "${DialogHeading}\n\nThe value of {{|Highlight|}}${CleanVarName}{{[-]}} has not been changed, exit anyway?\n" "Save Variable" "${ASSUMEYES:+Y}" "Done" "Back"; then
 							# Value has not changed, confirm exiting
 							#shellcheck disable=SC2034 # (warning): PipePID is passed by name to tui_pipe_open/close via nameref and appears unused to shellcheck.
 							local -i PipeFD PipePID
@@ -539,10 +544,10 @@ menu_value_prompt() {
 							local -i PipeFD PipePID
 							tui_pipe_open PipeFD PipePID "{{|TitleSuccess|}}Saving Variable" "${DialogHeading}" "${DIALOGTIMEOUT}"
 							{
+								run_script 'env_backup'
 								run_script 'env_set_literal' "${VarName}" "${OptionValue["${CurrentValueOption}"]}"
 								if [[ -n ${APPNAME-} ]]; then
 									if ! run_script 'app_is_user_defined' "${APPNAME}"; then
-										run_script 'env_backup'
 										run_script 'appvars_create' "${APPNAME}"
 										run_script 'env_update'
 										run_script 'env_sanitize'

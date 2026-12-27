@@ -48,9 +48,9 @@ app_template_new() {
 	local SrcFile
 	while IFS= read -r SrcFile; do
 		local Rel="${SrcFile#"${SrcDir}/"}"
-		Rel="${Rel//APPNAME/${Upper}}"
-		Rel="${Rel//AppName/${AppName}}"
-		Rel="${Rel//appname/${Lower}}"
+		Rel="${Rel//APPNAME/"${Upper}"}"
+		Rel="${Rel//AppName/"${AppName}"}"
+		Rel="${Rel//appname/"${Lower}"}"
 		local DestFile="${DestDir}/${Rel}"
 		mkdir -p "$(dirname "${DestFile}")"
 		# App names are letters and digits only, so they are safe in the sed replacements
