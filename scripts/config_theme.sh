@@ -112,7 +112,7 @@ config_theme() {
 	D+=( # Dialog positioning adjustment values
 		["WindowColsAdjust"]=4
 		["WindowRowsAdjust"]=4
-		["TextColsAdjust"]=4
+		["TextColsAdjust"]=5 # with one to spare, as dialog wraps a full line that ends with a color
 		["TextRowsAdjust"]=5
 	)
 

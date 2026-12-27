@@ -167,9 +167,24 @@ tui_exec() {
 }
 
 _dialog_() {
+	local -a Arguments=("$@")
+	local -i i
+	for ((i = 0; i + 3 < ${#Arguments[@]}; i++)); do
+		case "${Arguments[i]}" in
+			--checklist | --form | --inputbox | --inputmenu | --menu | --msgbox | --programbox | --radiolist | --yesno)
+				# The text, the height and the width follow. dialog's own wrapping loses
+				# characters if there are several color codes near the end of a line.
+				local -i TextCols=$((Arguments[i + 3] - D["TextColsAdjust"]))
+				if [[ TextCols -gt 0 ]]; then
+					_tui_wrap_text_into_ Arguments["$((i + 1))"] "${Arguments[i + 1]}" "${TextCols}"
+				fi
+				break
+				;;
+		esac
+	done
 	local -a DialogOptions=()
 	local Option _rsi_opt_
-	for Option in "$@"; do
+	for Option in "${Arguments[@]}"; do
 		resolve_styles_into _rsi_opt_ DC "${Option}"
 		DialogOptions+=("${_rsi_opt_}")
 	done
@@ -472,6 +487,35 @@ _whiptail_calc_list_width_() {
 	local -i _dclw_fpi_="${4}"
 	shift 4
 	_dclw_w_=0
+}
+
+# _tui_wrap_text_into_ TextRef Text Width
+# Wraps the lines of a text at Width, without counting its styles.
+_tui_wrap_text_into_() {
+	local LC_ALL=${TUI_CTYPE:-C} # count characters, not bytes
+	local -n _twt_out_="${1}"
+	local -i _twt_width_="${3}"
+	local _twt_rest_ _twt_line_ _twt_space_ _twt_word_ _twt_clean_ _twt_wrapped_=""
+	while IFS= read -r _twt_rest_; do
+		_twt_line_=""
+		strip_styles_into _twt_clean_ "${_twt_rest_}"
+		if [[ ${#_twt_clean_} -gt _twt_width_ ]]; then
+			while [[ ${_twt_rest_} =~ ^(\ *)([^\ ]+)(.*)$ ]]; do
+				_twt_space_="${BASH_REMATCH[1]}"
+				_twt_word_="${BASH_REMATCH[2]}"
+				_twt_rest_="${BASH_REMATCH[3]}"
+				strip_styles_into _twt_clean_ "${_twt_line_}${_twt_space_}${_twt_word_}"
+				if [[ -n ${_twt_line_} && ${#_twt_clean_} -gt _twt_width_ ]]; then
+					_twt_wrapped_+="${_twt_line_}"$'\n'
+					_twt_line_="${_twt_word_}"
+				else
+					_twt_line_+="${_twt_space_}${_twt_word_}"
+				fi
+			done
+		fi
+		_twt_wrapped_+="${_twt_line_}${_twt_rest_}"$'\n'
+	done <<< "${2//\\n/$'\n'}"
+	_twt_out_="${_twt_wrapped_%$'\n'}"
 }
 
 # _dialog_calc_text_size_ WindowHeightRef WindowWidthRef Message Title Maximized
