@@ -38,6 +38,7 @@ test_config_display_engine() {
 		"whiptail|dialog|" "dialog"
 	)
 	run_unit_tests_pipe "Var" "Var" "${ForcePass}" < <(
+		# shellcheck disable=SC2034 # (warning): D, DIALOG and WHIPTAIL are read by use_dialog.
 		for ((i = 0; i < ${#Test[@]}; i += 2)); do
 			local DisplayEngine
 			IFS='|' read -r DisplayEngine DIALOG WHIPTAIL <<< "${Test[i]}"
