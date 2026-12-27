@@ -546,6 +546,32 @@ _dialog_list_rows_into_() {
 	_dlr_rows_=$((LINES - D["WindowRowsAdjust"] - _dlr_text_rows_ - 7))
 }
 
+# _whiptail_cut_items_ ItemsRef
+# Cuts the texts of a checklist or a radiolist at the width of the screen. whiptail doesn't,
+# and long ones cover the border of its window.
+_whiptail_cut_items_() {
+	local LC_ALL=${TUI_CTYPE:-C} # count characters, not bytes
+	local -n _wci_items_="${1}"
+	local _wci_clean_
+	local -i _wci_i_ _wci_tag_width_=0
+	for ((_wci_i_ = 0; _wci_i_ < ${#_wci_items_[@]}; _wci_i_ += 3)); do
+		strip_styles_into _wci_clean_ "${_wci_items_[_wci_i_]}"
+		if [[ ${#_wci_clean_} -gt _wci_tag_width_ ]]; then
+			_wci_tag_width_=${#_wci_clean_}
+		fi
+	done
+	set_screen_size
+	# 12: the borders, the checkbox and the spaces
+	local -i _wci_width_=$((COLUMNS - _wci_tag_width_ - 12))
+	if [[ _wci_width_ -lt 1 ]]; then
+		return
+	fi
+	for ((_wci_i_ = 1; _wci_i_ < ${#_wci_items_[@]}; _wci_i_ += 3)); do
+		strip_styles_into _wci_clean_ "${_wci_items_[_wci_i_]}"
+		_wci_items_[_wci_i_]="${_wci_clean_:0:_wci_width_}"
+	done
+}
+
 # _dialog_calc_text_size_ WindowHeightRef WindowWidthRef Message Title Maximized
 # Computes WindowHeight and WindowWidth for text-based dialogs (msgbox, inputbox, form, yesno).
 # Uses namerefs to set the caller's WindowHeight and WindowWidth variables directly.
@@ -1097,6 +1123,7 @@ whiptail_checklist() {
 		_strip_helptext_in_place_ Items 4
 		FieldsPerItem=3
 	fi
+	_whiptail_cut_items_ Items
 	local -i WindowHeight=0 WindowWidth=0 MenuHeight=0
 	_whiptail_calc_list_size_ WindowHeight WindowWidth MenuHeight "${SubTitle}" "${Maximized}" "${ItemCount}"
 	[[ ${Maximized} -eq 0 ]] && _whiptail_calc_list_width_ WindowWidth "${Title}" "${SubTitle}" "${FieldsPerItem}" "${Items[@]}"
@@ -1176,6 +1203,7 @@ whiptail_radiolist() {
 		_strip_helptext_in_place_ Items 4
 		FieldsPerItem=3
 	fi
+	_whiptail_cut_items_ Items
 	local -i WindowHeight=0 WindowWidth=0 MenuHeight=0
 	_whiptail_calc_list_size_ WindowHeight WindowWidth MenuHeight "${SubTitle}" "${Maximized}" "${ItemCount}"
 	[[ ${Maximized} -eq 0 ]] && _whiptail_calc_list_width_ WindowWidth "${Title}" "${SubTitle}" "${FieldsPerItem}" "${Items[@]}"
