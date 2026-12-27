@@ -58,32 +58,17 @@ set_screen_size() {
 	LINES=$(tput lines)
 }
 
-_tui_backtitle_() {
-	local LC_ALL=${TUI_CTYPE:-C} # count characters, not bytes
-	local LeftHeading CenterHeading RightHeading
-
-	local LeftHeading="{{|Hostname|}}${HOSTNAME}{{[-]}}"
-	local -A FlagOption=(
-		["DEBUG"]="DEBUG"
-		["FORCE"]="FORCE"
-		["VERBOSE"]="VERBOSE"
-		["ASSUMEYES"]="YES"
-	)
-	local FlagsEnabled
-	for Flag in DEBUG FORCE VERBOSE ASSUMEYES; do
-		if [[ -n ${!Flag-} ]]; then
-			if [[ -n ${FlagsEnabled-} ]]; then
-				FlagsEnabled+="{{|ApplicationFlagsSpace|}}|{{[-]}}"
-			fi
-			FlagsEnabled+="{{|ApplicationFlags|}}${FlagOption["${Flag}"]}{{[-]}}"
-		fi
-	done
-	if [[ -n ${FlagsEnabled-} ]]; then
-		LeftHeading+=" {{|ApplicationFlagsBrackets|}}|${FlagsEnabled}{{|ApplicationFlagsBrackets|}}|{{[-]}}"
+# _tui_versions_into_ VersionsRef
+# Gives the versions for the title line, with a * in front of one that has an update. That
+# asks GitHub, so the answer is kept for ten minutes, or until one of the versions changes.
+_tui_versions_into_() {
+	local -n _tuv_out_="${1}"
+	local Commits
+	Commits="$(git -C "${SCRIPTPATH}" rev-parse HEAD 2> /dev/null || true) $(git -C "${TEMPLATES_PARENT_FOLDER}" rev-parse HEAD 2> /dev/null || true)"
+	if [[ ${Commits} == "${_TUI_VERSIONS_COMMITS_-}" && $((SECONDS - _TUI_VERSIONS_TIME_)) -lt 600 ]]; then
+		_tuv_out_="${_TUI_VERSIONS_}"
+		return
 	fi
-	local CenterHeading="{{|ApplicationName|}}${APPLICATION_NAME}{{[-]}}"
-
-	local RightHeading=''
 
 	local UpdateFlag="{{|ApplicationUpdate|}}*{{[-]}}"
 	local ApplicationUpdateFlag=" "
@@ -113,8 +98,40 @@ _tui_backtitle_() {
 		TemplatesUpdateFlag=${UpdateFlag}
 		TemplatesVersionColor="{{|ApplicationUpdate|}}"
 	fi
-	RightHeading+="${ApplicationUpdateFlag}{{|ApplicationVersionBrackets|}}A:[{{[-]}}${ApplicationVersionColor}${CurrentVersion}{{|ApplicationVersionBrackets|}}]{{[-]}}"
-	RightHeading+="${TemplatesUpdateFlag}{{|ApplicationVersionBrackets|}}T:[{{[-]}}${TemplatesVersionColor}${CurrentTemplatesVersion}{{|ApplicationVersionBrackets|}}]{{[-]}}"
+	_TUI_VERSIONS_="${ApplicationUpdateFlag}{{|ApplicationVersionBrackets|}}A:[{{[-]}}${ApplicationVersionColor}${CurrentVersion}{{|ApplicationVersionBrackets|}}]{{[-]}}"
+	_TUI_VERSIONS_+="${TemplatesUpdateFlag}{{|ApplicationVersionBrackets|}}T:[{{[-]}}${TemplatesVersionColor}${CurrentTemplatesVersion}{{|ApplicationVersionBrackets|}}]{{[-]}}"
+	_TUI_VERSIONS_COMMITS_="${Commits}"
+	_TUI_VERSIONS_TIME_=${SECONDS}
+	_tuv_out_="${_TUI_VERSIONS_}"
+}
+
+_tui_backtitle_() {
+	local LC_ALL=${TUI_CTYPE:-C} # count characters, not bytes
+	local LeftHeading CenterHeading RightHeading
+
+	local LeftHeading="{{|Hostname|}}${HOSTNAME}{{[-]}}"
+	local -A FlagOption=(
+		["DEBUG"]="DEBUG"
+		["FORCE"]="FORCE"
+		["VERBOSE"]="VERBOSE"
+		["ASSUMEYES"]="YES"
+	)
+	local FlagsEnabled
+	for Flag in DEBUG FORCE VERBOSE ASSUMEYES; do
+		if [[ -n ${!Flag-} ]]; then
+			if [[ -n ${FlagsEnabled-} ]]; then
+				FlagsEnabled+="{{|ApplicationFlagsSpace|}}|{{[-]}}"
+			fi
+			FlagsEnabled+="{{|ApplicationFlags|}}${FlagOption["${Flag}"]}{{[-]}}"
+		fi
+	done
+	if [[ -n ${FlagsEnabled-} ]]; then
+		LeftHeading+=" {{|ApplicationFlagsBrackets|}}|${FlagsEnabled}{{|ApplicationFlagsBrackets|}}|{{[-]}}"
+	fi
+	local CenterHeading="{{|ApplicationName|}}${APPLICATION_NAME}{{[-]}}"
+
+	local RightHeading
+	_tui_versions_into_ RightHeading
 
 	local -i HeadingLength
 	set_screen_size
