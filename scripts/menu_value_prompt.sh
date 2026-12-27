@@ -299,6 +299,11 @@ menu_value_prompt() {
 		ValueDescription="\n\n System detected values are recommended.${ValueDescription}"
 	fi
 
+	local ValueQuestion="What would you like to set for {{|Highlight|}}${CleanVarName}{{[-]}}?${ValueDescription}"
+	# The values are in the list
+	local ShortHeading
+	run_script 'menu_heading_into' ShortHeading --short "${APPNAME}" "${VarName}"
+
 	while true; do
 		local -a ValidOptions=()
 		local -a ValueOptions=()
@@ -328,11 +333,12 @@ menu_value_prompt() {
 		local DialogHeading
 		local CurrentValueHeading="${OptionValue["${CurrentValueOption}"]:-${VarDeletedTag}}"
 		run_script 'menu_heading_into' DialogHeading "${APPNAME}" "${VarName}" "${OptionValue["${OriginalValueOption}"]-}" "${CurrentValueHeading}"
-		local SelectValueMenuText="${DialogHeading}\n\nWhat would you like to set for {{|Highlight|}}${CleanVarName}{{[-]}}?${ValueDescription}"
+		local SelectValueMenuText="${DialogHeading}\n\n${ValueQuestion}"
 		local -a SelectValueDialog=(
 			"${Title}"
 			"${SelectValueMenuText}"
 			--maximized
+			"--short-text:${ShortHeading}\n${ValueQuestion//\\n\\n/\\n}"
 			--item-help
 			--ok-label:Select
 			--extra-label:Edit
@@ -583,7 +589,9 @@ menu_value_prompt_select_whiptail_into() {
 	local -a ParsedOptions=()
 	#shellcheck disable=SC2034 # (warning): Maximized is passed by name to _whiptail_parse_options_ via nameref and appears unused to shellcheck.
 	local -i _n_=0 Maximized=0
+	local _DIALOG_SHORT_TEXT_=''
 	_whiptail_parse_options_ ParsedOptions Maximized _n_ "$@"
+	local ShortText="${_DIALOG_SHORT_TEXT_}"
 	shift "${_n_}"
 	local -a Items=("$@")
 	local -i OptionsLength=0
@@ -602,6 +610,7 @@ menu_value_prompt_select_whiptail_into() {
 		"${Title}"
 		"${Message}"
 		--maximized
+		"--short-text:${ShortText}"
 		--item-help
 		--ok-label:Select
 		--cancel-label:Done
@@ -614,7 +623,7 @@ menu_value_prompt_select_whiptail_into() {
 		OK)
 			if [[ ${Selected} == "${EnterCustom}" ]]; then
 				local NewValue
-				tui_inputbox_into NewValue "${Title}" "${Message}" --maximized || result=$?
+				tui_inputbox_into NewValue "${Title}" "${Message}" --maximized "--short-text:${ShortText}" || result=$?
 				case ${DIALOG_BUTTONS[result]-} in
 					OK)
 						_mvpswi_out_="RENAMED Current Value ${NewValue}"

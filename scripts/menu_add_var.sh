@@ -18,13 +18,16 @@ menu_add_var_select_whiptail_into() {
 	local -a ParsedOptions=()
 	#shellcheck disable=SC2034 # (warning): Maximized is passed by name to _whiptail_parse_options_ via nameref and appears unused to shellcheck.
 	local -i _n_=0 Maximized=0
+	local _DIALOG_SHORT_TEXT_=''
 	_whiptail_parse_options_ ParsedOptions Maximized _n_ "$@"
+	local ShortText="${_DIALOG_SHORT_TEXT_}"
 	shift "${_n_}"
 	local -a Items=("$@")
 	local -a MenuDialog=(
 		"${Title}"
 		"${Message}"
 		--maximized
+		"--short-text:${ShortText}"
 		--item-help
 		--ok-label:Select
 		--cancel-label:Done
@@ -38,7 +41,7 @@ menu_add_var_select_whiptail_into() {
 			local StrippedSelected="${Selected// /}"
 			if [[ ${StrippedSelected} == *_ ]]; then
 				local NewValue
-				tui_inputbox_into NewValue "${Title}" "${Message}" --maximized || result=$?
+				tui_inputbox_into NewValue "${Title}" "${Message}" --maximized "--short-text:${ShortText}" || result=$?
 				case ${DIALOG_BUTTONS[result]-} in
 					OK)
 						_mavswi_out_="RENAMED ${Selected} ${NewValue}"
@@ -246,12 +249,15 @@ menu_add_var() {
 						"${StockValueOptions[@]-}"
 					)
 				fi
-				run_script 'menu_heading_into' Heading ":${AppName}" "${VarNameHeading}"
-				local SelectValueMenuText="${Heading}\n\nWhat variable would you like to create for application {{|Highlight|}}${AppName}{{[-]}}?"
+				local ShortHeading
+				run_script 'menu_heading_into' ShortHeading --short ":${AppName}" "${VarNameHeading}"
+				local NameQuestion="What variable would you like to create for application {{|Highlight|}}${AppName}{{[-]}}?"
+				local SelectValueMenuText="${Heading}\n\n${NameQuestion}"
 				local -a SelectValueDialog=(
 					"${Title}"
 					"${SelectValueMenuText}"
 					--maximized
+					"--short-text:${ShortHeading}\n${NameQuestion}"
 					--item-help
 					--no-hot-list
 					--ok-label:Select

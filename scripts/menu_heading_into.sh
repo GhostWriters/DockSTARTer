@@ -7,6 +7,14 @@ menu_heading_into() {
 	assert_nameref_is_string "${1}"
 	shift
 
+	# --short leaves out the app's description and the empty lines
+	local _mhi_Short_='' _mhi_EmptyLine_="\n"
+	if [[ ${1-} == "--short" ]]; then
+		_mhi_Short_='Y'
+		_mhi_EmptyLine_=''
+		shift
+	fi
+
 	local _mhi_AppName_=${1-}
 	local _mhi_VarName_=${2-}
 	local _mhi_OriginalValue_=${3-}
@@ -128,8 +136,9 @@ menu_heading_into() {
 						if [[ ${_mhi_AppIsUserDefined_-} == "Y" ]]; then
 							_mhi_Heading_[Application]+=" {{|HeadingTag|}}${_mhi_Tag_[AppUserDefined]}{{[-]}}"
 						fi
-						_mhi_Heading_[Application]+="\n"
-
+					fi
+					_mhi_Heading_[Application]+="\n"
+					if [[ ${_mhi_AppIsValid_-} == "Y" && -z ${_mhi_Short_} ]]; then
 						local _mhi_AppDescription_
 						run_script 'app_description_into' _mhi_AppDescription_ "${_mhi_AppName_}"
 						set_screen_size
@@ -141,8 +150,8 @@ menu_heading_into() {
 						for _mhi_DescriptionLine_ in "${_mhi_AppDescriptionArray_[@]-}"; do
 							_mhi_Heading_[Application]+="${_mhi_Indent_}{{|HeadingAppDescription|}}${_mhi_DescriptionLine_}{{[-]}}\n"
 						done
+						_mhi_Heading_[Application]+="\n"
 					fi
-					_mhi_Heading_[Application]+="\n"
 					_mhi_Highlight_="{{|Heading|}}"
 				fi
 				;;
@@ -164,7 +173,7 @@ menu_heading_into() {
 				;;
 			OriginalValue)
 				if [[ -n ${_mhi_OriginalValue_-} ]]; then
-					_mhi_Heading_[OriginalValue]="\n${_mhi_Label_[OriginalValue]}${_mhi_Highlight_}${_mhi_OriginalValue_}{{[-]}}\n"
+					_mhi_Heading_[OriginalValue]="${_mhi_EmptyLine_}${_mhi_Label_[OriginalValue]}${_mhi_Highlight_}${_mhi_OriginalValue_}{{[-]}}\n"
 					_mhi_Highlight_="{{|Heading|}}"
 				fi
 				;;
@@ -182,5 +191,39 @@ menu_heading_into() {
 }
 
 test_menu_heading_into() {
-	warn "CI does not test menu_heading_into."
+	local ForcePass='' # Force the tests to pass even on failure if set to a non-empty value
+	local -i result=0
+	# Arguments separated by '|', and the lines of the heading separated by '/'
+	local -a Test=(
+		"|TZ"
+		"          File: .env/      Variable: TZ"
+
+		"|TZ|'UTC'|'Asia'"
+		"          File: .env/      Variable: TZ//Original Value: 'UTC'/ Current Value: 'Asia'"
+
+		"--short||TZ|'UTC'|'Asia'"
+		"          File: .env/      Variable: TZ/Original Value: 'UTC'/ Current Value: 'Asia'"
+
+		"--short|:nonexistentapp|NONEXISTENTAPP__TAG"
+		"   Application: Nonexistentapp (User Defined)/          File: .env/      Variable: NONEXISTENTAPP__TAG (User Defined)"
+
+		"--short|not an app|TZ"
+		"   Application: not an app/      Variable: TZ"
+	)
+	run_unit_tests_pipe "Var" "Var" "${ForcePass}" < <(
+		for ((i = 0; i < ${#Test[@]}; i += 2)); do
+			local -a Arguments
+			IFS='|' read -r -a Arguments <<< "${Test[i]}"
+			local Result
+			run_script 'menu_heading_into' Result "${Arguments[@]}"
+			strip_styles_into Result "${Result}"
+			Result="${Result//"${COMPOSE_ENV}"/.env}"
+			printf '%s\n' \
+				"${Test[i]}" \
+				"${Test[i + 1]}" \
+				"${Result//$'\n'//}"
+		done
+	)
+	result=$?
+	return ${result}
 }
