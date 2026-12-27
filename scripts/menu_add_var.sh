@@ -85,6 +85,7 @@ menu_add_var() {
 	local VarName=""
 	local Heading
 	local VarNameHeading
+	local Title
 	local VarNameNone="{{|Highlight|}}[*NONE*]"
 	Heading=""
 	if [[ -z ${APPNAME-} ]]; then
@@ -107,7 +108,10 @@ menu_add_var() {
 			appname="${APPNAME,,}"
 			VarFile="${COMPOSE_ENV}"
 		fi
-		run_script 'app_nicename_into' AppName "${APPNAME}"
+		# APPNAME may name one of the app's other files, such as "IMMICH-DATABASE:"
+		local BaseAppName
+		run_script 'appname_strip_service_suffix_into' BaseAppName "${APPNAME}"
+		run_script 'app_nicename_into' AppName "${BaseAppName}"
 	fi
 
 	case "${VarType}" in
@@ -147,7 +151,7 @@ menu_add_var() {
 			}
 			local -A OptionHelpLine=(
 				["${APPNAME__}"]="Complete this with any variable you want."
-				["${APPNAME__ENVIRONMENT_}"]="Complete this with a var to use in the {{|Highlight|}}environment:{{[-]}} section of your override. Suggest adding to {{|Highlight|}}{{|Highlight|}}env_files/${APPNAME,,}.env{{[-]}} instead."
+				["${APPNAME__ENVIRONMENT_}"]="Complete this with a var to use in the {{|Highlight|}}environment:{{[-]}} section of your override. Suggest adding to {{|Highlight|}}.env.app.${APPNAME,,}{{[-]}} instead."
 				["${APPNAME__PORT_}"]="Complete this with a var to use in the {{|Highlight|}}ports:{{[-]}} section of your override."
 				["${APPNAME__VOLUME_}"]="Complete this with a var to use in the {{|Highlight|}}volumes:{{[-]}} section of your override."
 				["${APPNAME__CONTAINER_NAME}"]="This can be used in the {{|Highlight|}}container_name:{{[-]}} section in your override."
@@ -157,8 +161,8 @@ menu_add_var() {
 				["${APPNAME__RESTART}"]="This can be used in the {{|Highlight|}}restart:{{[-]}} section of your override."
 				["${APPNAME__TAG}"]="This can be used in the {{|Highlight|}}image:{{[-]}} section of your override. Add it at the end as {{|Highlight|}}:\${${APPNAME__TAG// /}}{{[-]}}."
 			)
-			ClearHelpLine="This will clear any variable name already entered."
-			AddAllHelpLine="This will add all stock variables listed below."
+			local ClearHelpLine="This will clear any variable name already entered."
+			local AddAllHelpLine="This will add all stock variables listed below."
 			local -A OptionValue=()
 			while true; do
 				set_screen_size
@@ -215,7 +219,7 @@ menu_add_var() {
 					fi
 				done
 				local Bar
-				OptionClear=" CLEAR INPUT "
+				local OptionClear=" CLEAR INPUT "
 				Bar="$(printf "%$(((OptionsLength - ${#OptionClear} - 1) / 2))s" '' | tr ' ' '=')"
 				OptionClear=" ${Bar}${OptionClear}${Bar}"
 				ValidOptions+=("${OptionClear}")
@@ -243,7 +247,7 @@ menu_add_var() {
 					)
 				fi
 				run_script 'menu_heading_into' Heading ":${AppName}" "${VarNameHeading}"
-				local SelectValueMenuText="${Heading}\n\nWhat variable would you like create for application {{|Highlight|}}${AppName}{{[-]}}?"
+				local SelectValueMenuText="${Heading}\n\nWhat variable would you like to create for application {{|Highlight|}}${AppName}{{[-]}}?"
 				local -a SelectValueDialog=(
 					"${Title}"
 					"${SelectValueMenuText}"
@@ -291,8 +295,8 @@ menu_add_var() {
 						;;
 					EXTRA) # EDIT button
 						local Option
-						Option="$(${GREP} -o -P "^RENAMED \K(${TemplateOptionsRegex})(?= )" <<< "${SelectedOption}")"
-						if [[ ${Option} =~ ^${TemplateOptionsRegex}$ ]]; then
+						Option="$(${GREP} -o -P "^RENAMED \K(${TemplateOptionsRegex})(?= )" <<< "${SelectedOption}" || true)"
+						if [[ ${Option} =~ ^(${TemplateOptionsRegex})$ ]]; then
 							local EditedValue="${SelectedOption#"RENAMED ${Option} "*}"
 							if [[ -n ${EditedValue} ]]; then
 								VarName="${Option// /}${EditedValue}"
@@ -330,9 +334,10 @@ menu_add_var() {
 							tui_error "${Title}" "${Heading}\n\n${ErrorMessage}"
 							continue
 						fi
-						Question="Create variable {{|Highlight|}}${VarName}{{[-]}} for application {{|Highlight|}}${AppName}{{[-]}}?\n"
-						run_script 'menu_heading_into' Heading "$:{AppName}" "${VarNameHeading}"
+						local Question="Create variable {{|Highlight|}}${VarName}{{[-]}} for application {{|Highlight|}}${AppName}{{[-]}}?\n"
+						run_script 'menu_heading_into' Heading ":${AppName}" "${VarNameHeading}"
 						if run_script 'question_prompt' N "${Heading}\n\n${Question}" "Create Variable" "${ASSUMEYES:+Y}" "Create" "Back"; then
+							local Default
 							run_script 'var_default_value_into' Default "${VarName}"
 							run_script 'menu_heading_into' Heading ":${AppName}" "${VarNameHeading}"
 							run_script_tui "{{|TitleSuccess|}}Creating Variable" "${Heading}\n\n" "${DIALOGTIMEOUT}" \
@@ -348,7 +353,7 @@ menu_add_var() {
 			local VarName=''
 			local AppNameHeading=""
 			if [[ -n ${AppName-} ]]; then
-				AppNameHeading="${AppName}:"
+				AppNameHeading="${appname}:"
 			fi
 			while true; do
 				set_screen_size
@@ -356,9 +361,9 @@ menu_add_var() {
 				local InputValueText
 				run_script 'menu_heading_into' Heading "${AppNameHeading}" ""
 				if [[ ${VarType} == APPENV ]]; then
-					InputValueText="${Heading}\n\nWhat variable would you like create for application {{|Highlight|}}${AppName}{{[-]}}?\n"
+					InputValueText="${Heading}\n\nWhat variable would you like to create for application {{|Highlight|}}${AppName}{{[-]}}?\n"
 				else # GLOBAL
-					InputValueText="${Heading}\n\nWhat global variable would you like create?\n"
+					InputValueText="${Heading}\n\nWhat global variable would you like to create?\n"
 				fi
 				local ErrorMessage=''
 				local DetectedAppName=''
@@ -404,7 +409,7 @@ menu_add_var() {
 						if [[ ${VarType} == "APPENV" ]]; then
 							Question="Create variable {{|Highlight|}}${VarName}{{[-]}} for application {{|Highlight|}}${AppName}{{[-]}}?\n"
 							if run_script 'question_prompt' N "${Heading}\n\n${Question}" "Create Variable" "${ASSUMEYES:+Y}" "Create" "Back"; then
-								run_script 'var_default_value_into' Default "${AppName}:${VarName}"
+								run_script 'var_default_value_into' Default "${appname}:${VarName}"
 								run_script 'menu_heading_into' Heading "${AppNameHeading}" "${VarNameHeading}"
 								run_script_tui "{{|TitleSuccess|}}Creating Variable" "${Heading}\n\n" "${DIALOGTIMEOUT}" \
 									'env_set_literal' "${appname}:${VarName}" "${Default}"

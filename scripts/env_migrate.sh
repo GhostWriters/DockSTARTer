@@ -22,7 +22,7 @@ env_migrate() {
 	local FromVarFile=${3:-$COMPOSE_ENV}
 	local ToVarFile=${4:-$FromVarFile}
 
-	# Change the .env file to use `appname.env' if 'appname:' preceeds the variable name, and remove 'appname:' from the name
+	# Change the .env file to use `appname.env' if 'appname:' precedes the variable name, and remove 'appname:' from the name
 	if [[ ${FromVar} == *":"* ]]; then
 		run_script 'app_env_file_into' FromVarFile "${FromVar%:*}"
 		FromVar="${FromVar#*:}"
@@ -42,7 +42,7 @@ env_migrate() {
 		# Renaming variables in the same file (possibly handle override migrations here)
 		local VarFile=${FromVarFile}
 		local -a FoundVarList=()
-		readarray -t FoundVarList < <(${GREP} -o -P "^\s*\K${FromVar}(?=\s*=)" "${VarFile}" || true)
+		readarray -t FoundVarList < <(${GREP} -o -P "^\s*\K${FromVar}(?=\s*=)" "${VarFile}" 2> /dev/null || true)
 		for FoundVar in "${FoundVarList[@]}"; do
 			run_script 'env_rename' "${FoundVar}" "${ToVar}" "${VarFile}"
 			if [[ ${VarFile} == "${COMPOSE_ENV}" ]] && ! run_script 'env_var_exists' "${FoundVar}"; then
@@ -54,7 +54,7 @@ env_migrate() {
 	else
 		# Renaming variables in different files
 		local -a FoundVarList=()
-		readarray -t FoundVarList < <(${GREP} -o -P "^\s*\K${FromVar}(?=\s*=)" "${FromVarFile}" || true)
+		readarray -t FoundVarList < <(${GREP} -o -P "^\s*\K${FromVar}(?=\s*=)" "${FromVarFile}" 2> /dev/null || true)
 		for FoundVar in "${FoundVarList[@]}"; do
 			if [[ ${FromVarFile} == "${COMPOSE_ENV}" ]] && run_script 'override_var_exists' "${FoundVar}"; then
 				# Variable exists in user's override file, copy instead of move

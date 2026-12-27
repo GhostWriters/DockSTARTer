@@ -22,5 +22,5 @@ EOF
 	echo "Input List:"
 	echo "${AppList}"
 	echo "Output List:"
-	echo "${AppList}" | run_script 'app_nicename_pipe'
+	echo "${AppList}" | run_script 'app_filter_runnable_pipe'
 }

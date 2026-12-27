@@ -52,7 +52,7 @@ needs_env_update() {
 	# when it did.
 	if [[ -n ${APPNAME} ]] && ! run_script 'app_is_user_defined' "${APPNAME}"; then
 		local AppDefaultFile
-		run_script 'app_instance_file_into' AppDefaultFile "${APPNAME}" ".env.app.*"
+		run_script 'app_instance_file_into' AppDefaultFile "${APPNAME}" ".env.app.*${filename#".env.app.${APPNAME,,}"}"
 		if [[ -n ${AppDefaultFile} ]] && file_changed "${AppDefaultFile}" "${filename}_template"; then
 			return 0
 		fi

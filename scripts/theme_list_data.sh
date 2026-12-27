@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 theme_list_data() {
-	# Outputs one line per theme for TUI: "URI|DisplayName"
+	# Outputs one line per theme for TUI: "DisplayName|URI|IsUserTheme"
 	# Embedded themes first, user themes appended.
 	# If a user theme's display name collides with an embedded name, it is
 	# shown as "user:Name" to disambiguate.

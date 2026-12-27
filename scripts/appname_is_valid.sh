@@ -33,7 +33,7 @@ appname_is_valid() {
 		}
 		local -u InstanceName
 		run_script 'appname_to_instancename_into' InstanceName "${APPNAME}"
-		[[ ! ${InstanceName} =~ ${InvalidInstanceNamesRegex} ]]
+		[[ ! ${InstanceName} =~ ^(${InvalidInstanceNamesRegex})$ ]]
 		return
 	fi
 	false
@@ -41,11 +41,29 @@ appname_is_valid() {
 }
 
 test_appname_is_valid() {
-	for AppName in SONARR Sonarr SONARR_4K SONARR__4K "SONARR 4K" "SONARR:" SONARR__TAG; do
-		if run_script 'appname_is_valid' "${AppName}"; then
-			notice "[${AppName}] is valid"
-		else
-			notice "[${AppName}] is not valid"
-		fi
-	done
+	local ForcePass='' # Force the tests to pass even on failure if set to a non-empty value
+	local -a Test=(
+		SONARR valid
+		Sonarr valid
+		SONARR_4K invalid
+		SONARR__4K valid
+		"SONARR 4K" invalid
+		"SONARR:" valid
+		SONARR__TAG invalid
+		SONARR__PORT invalid
+		SONARR__STAGE valid
+		SONARR__PORTAL valid
+	)
+	run_unit_tests_pipe "App" "Notice" "${ForcePass}" < <(
+		for ((i = 0; i < ${#Test[@]}; i += 2)); do
+			local Result='invalid'
+			if run_script 'appname_is_valid' "${Test[i]}"; then
+				Result='valid'
+			fi
+			printf '%s\n' \
+				"${Test[i]}" \
+				"${Test[i + 1]}" \
+				"${Result}"
+		done
+	)
 }

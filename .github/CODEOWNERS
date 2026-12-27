@@ -1,5 +1,4 @@
 *               @GhostWriters/ds-scripts
 /.github/       @GhostWriters/ds-scripts @GhostWriters/ds-apps @GhostWriters/ds-docs
-/scripts/      @GhostWriters/ds-scripts
-/compose/       @GhostWriters/ds-scripts @GhostWriters/ds-apps
+/scripts/       @GhostWriters/ds-scripts
 /README.md      @GhostWriters/ds-scripts @GhostWriters/ds-apps @GhostWriters/ds-docs

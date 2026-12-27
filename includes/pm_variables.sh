@@ -135,7 +135,7 @@ pm_check_dependency() {
 			# Get the path to either gfind or find
 			FIND="$(command -v "gfind" || command -v "find")"
 			if [[ -n ${FIND} ]]; then
-				# Verify that the found grep command is GNU find
+				# Verify that the found find command is GNU find
 				if ${FIND} . -maxdepth 0 -printf "" &> /dev/null; then
 					return 0
 				fi

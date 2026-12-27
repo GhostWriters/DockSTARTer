@@ -40,7 +40,7 @@ env_merge_newonly() {
 				printf '%s\n' "${MergeLines[@]}"
 			} >> "${MergeToFile}" ||
 				fatal \
-					"Failed to add variables to '{{|File|}}${MergeToFile}{{[-]}}"
+					"Failed to add variables to '{{|File|}}${MergeToFile}{{[-]}}'"
 		fi
 	fi
 }

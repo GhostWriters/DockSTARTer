@@ -8,7 +8,7 @@ menu_add_app() {
 	local AppNameNone="{{|Highlight|}}[*NONE*]"
 
 	local AppName=""
-	#local BaseAppName InstanceName
+	local BaseAppName InstanceName
 	while true; do
 		set_screen_size
 		local AppNameHeading="${AppName}"
@@ -17,7 +17,7 @@ menu_add_app() {
 		fi
 		local Heading InputValueText
 		run_script 'menu_heading_into' Heading "${AppNameHeading}"
-		InputValueText="${Heading}\n\nWhat application would you like add?\n"
+		InputValueText="${Heading}\n\nWhat application would you like to add?\n"
 		local -a InputValueDialog=(
 			"${Title}"
 			"${InputValueText}"

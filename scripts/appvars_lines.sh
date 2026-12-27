@@ -14,11 +14,21 @@ appvars_lines() {
 	local VAR_FILE=${2:-$COMPOSE_ENV}
 
 	if [[ -z ${APPNAME} ]]; then
-		# Search for all variables not for an app
-		local VAR_REGEX='[A-Z][A-Z0-9]*(__[a-zA-Z0-9_]+)+\w+'
-		local APP_VARS_REGEX="^\s*${VAR_REGEX}\s*="
-		${GREP} -v -P '^\s*$|^\s*\#' "${VAR_FILE}" | ${GREP} --color=never -v -P "${APP_VARS_REGEX}" || true
-	elif [[ ${APPNAME} =~ ^[A-Z0-9_]+: ]]; then
+		# Every line that isn't listed for one of the referenced apps
+		local -a ReferencedApps
+		run_script 'app_list_referenced_into_array' ReferencedApps
+		local VAR_REGEX
+		VAR_REGEX="$(
+			IFS='|'
+			echo "${ReferencedApps[*]^^}"
+		)"
+		if [[ -n ${VAR_REGEX} ]]; then
+			local APP_VARS_REGEX="^\s*(?:${VAR_REGEX})__(?![A-Za-z0-9]+__)\w+\s*="
+			${GREP} -v -P '^\s*$|^\s*\#' "${VAR_FILE}" | ${GREP} --color=never -v -P "${APP_VARS_REGEX}" || true
+		else
+			${GREP} --color=never -v -P '^\s*$|^\s*\#' "${VAR_FILE}" || true
+		fi
+	elif [[ ${APPNAME} == *":"* ]]; then
 		# APPNAME is in the form of "APPNAME:", list all variable lines in "appname.env"
 		APPNAME=${APPNAME%%:*}
 		run_script 'app_env_file_into' VAR_FILE "${APPNAME}"

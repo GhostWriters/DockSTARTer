@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+
+# First, and in syntax old versions of bash can read
+if [ "${BASH_VERSINFO[0]}" -lt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -lt 4 ]; }; then
+	echo "Unsupported bash version."
+	echo "DockSTARTer requires at least bash version 4.4, installed version is ${BASH_VERSION}."
+	exit 1
+fi
+
 shopt -s extdebug
 set +o posix
 set -Eeuo pipefail
@@ -35,14 +43,6 @@ vergte() { printf '%s\n%s' "${2}" "${1}" | sort -C -V; }
 vergt() { ! vergte "${2}" "${1}"; }
 verlte() { printf '%s\n%s' "${1}" "${2}" | sort -C -V; }
 verlt() { ! verlte "${2}" "${1}"; }
-
-# Check for supported bash version
-declare REQUIRED_BASH_VERSION="4"
-if verlt "${BASH_VERSION}" "${REQUIRED_BASH_VERSION}"; then
-	echo "Unsupported bash version."
-	echo "${APPLICATION_NAME} requires at least bash version ${REQUIRED_BASH_VERSION}, installed version is ${BASH_VERSION}."
-	exit 1
-fi
 
 readonly -a ARGS=("$@")
 
@@ -787,10 +787,10 @@ RunAndLog() {
 		# Both stdout and stderr are redirected to /dev/null
 		"${Command[@]}" &> /dev/null || result=$?
 	elif [[ ${ErrToNull} == true && -n ${OutputFile-} ]]; then
-		# stderr redircted to /dev/null, stdout redirected to output file
+		# stderr redirected to /dev/null, stdout redirected to output file
 		"${Command[@]}" > "${OutputFile}" 2> /dev/null || result=$?
 	elif [[ ${OutToNull} == true && -n ${OutputFile-} ]]; then
-		# stdout redircted to /dev/null, stderr redirected to output file
+		# stdout redirected to /dev/null, stderr redirected to output file
 		"${Command[@]}" 2> "${OutputFile}" > /dev/null || result=$?
 	elif [[ -n ${OutputFile-} ]]; then
 		# Both stdout and stderr redirected to output file
@@ -805,8 +805,8 @@ RunAndLog() {
 		while IFS= read -r line || [[ -n ${line} ]]; do
 			"${OutputNoticeType}" "${Prefix}${line}"
 		done < "${OutputFile}"
-		rm -f "${OutputFile}"
 	fi
+	[[ -n ${OutputFile-} ]] && rm -f "${OutputFile}"
 
 	[[ ${result} -eq 0 ]] && return
 
@@ -1185,20 +1185,20 @@ init_check_update() {
 				"{{|ApplicationName|}}${TEMPLATES_NAME}{{[-]}} [{{|Version|}}${TEMPLATES_VERSION}{{[-]}}]"
 		fi
 	else
-		Branch="${TEMPLATES_DEFAULT_BRANCH}"
+		local MainBranch="${TEMPLATES_DEFAULT_BRANCH}"
 		local CurrentVersion
 		templates_version_into CurrentVersion
 		warn \
 			"{{|ApplicationName|}}${TEMPLATES_NAME}{{[-]}} branch '{{|Branch|}}${Branch}{{[-]}}' appears to no longer exist." \
 			"{{|ApplicationName|}}${TEMPLATES_NAME}{{[-]}} is currently on version '{{|Version|}}${CurrentVersion}{{[-]}}'."
-		if ! templates_branch_exists "${Branch}"; then
+		if ! templates_branch_exists "${MainBranch}"; then
 			error \
 				"{{|ApplicationName|}}${TEMPLATES_NAME}{{[-]}} does not appear to have a '{{|Branch|}}${TEMPLATES_DEFAULT_BRANCH}{{[-]}}' branch."
 		else
 			local StableVersion
-			templates_version_into StableVersion "${Branch}"
+			templates_version_into StableVersion "${MainBranch}"
 			warn \
-				"Run '{{|UserCommand|}}${APPLICATION_COMMAND} -u ${Branch}{{[-]}}' to update to the latest stable release '{{|Version|}}${StableVersion}{{[-]}}'."
+				"Run '{{|UserCommand|}}${APPLICATION_COMMAND} --update-templates ${MainBranch}{{[-]}}' to update to the latest stable release '{{|Version|}}${StableVersion}{{[-]}}'."
 		fi
 	fi
 	touch "${APPLICATION_UPDATE_RECORD}"

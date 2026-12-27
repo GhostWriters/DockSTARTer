@@ -10,6 +10,7 @@ config_toml_set() {
 
 	local -A Config_booleans=(
 		["ui.borders"]=1
+		["ui.large_buttons"]=1
 		["ui.line_characters"]=1
 		["ui.scrollbar"]=1
 		["ui.shadow"]=1

@@ -15,7 +15,7 @@ env_var_exists() {
 
 	local VAR_NAME=${1-}
 	local VAR_FILE=${2:-$COMPOSE_ENV}
-	if [[ ${VAR_NAME} =~ ^[A-Za-z0-9_]+: ]]; then
+	if [[ ${VAR_NAME} == *":"* ]]; then
 		# VAR_NAME is in the form of "APPNAME:VARIABLE", set new file to use
 		local APPNAME=${VAR_NAME%%:*}
 		run_script 'app_env_file_into' VAR_FILE "${APPNAME}"

@@ -3,6 +3,7 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 declare -a _dependencies_list=(
+	find
 	stat
 )
 
@@ -35,13 +36,19 @@ needs_yml_merge() {
 	local -a EnabledApps
 	run_script 'app_list_enabled_into_array' EnabledApps
 	for AppName in "${EnabledApps[@]-}"; do
-		local -l appname=${AppName}
-		local AppEnvFile
-		run_script 'app_env_file_into' AppEnvFile "${appname}"
-		if file_changed "${AppEnvFile}"; then
-			# .env.app.appname has changed, return true
-			return 0
+		if [[ -z ${AppName} ]]; then
+			continue
 		fi
+		local -l appname=${AppName}
+		local -a AppEnvFiles
+		run_script 'appvars_filepaths_into' AppEnvFiles "${appname}"
+		local AppEnvFile
+		for AppEnvFile in "${AppEnvFiles[@]}"; do
+			if file_changed "${AppEnvFile}"; then
+				# One of the app's .env.app.* files has changed, return true
+				return 0
+			fi
+		done
 
 		# Check app-specific template directory
 		if [[ -f ${SentinelFile} ]]; then
@@ -50,7 +57,7 @@ needs_yml_merge() {
 			local AppTemplateDir
 			run_script 'app_template_folder_into' AppTemplateDir "${baseappname}"
 			if [[ -d ${AppTemplateDir} ]]; then
-				if [[ -n $(find "${AppTemplateDir}" -newer "${SentinelFile}" -print -quit) ]]; then
+				if [[ -n $(${FIND} "${AppTemplateDir}" -newer "${SentinelFile}" -print -quit) ]]; then
 					return 0
 				fi
 			fi

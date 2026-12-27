@@ -7,7 +7,7 @@ declare -a _dependencies_list=(
 )
 
 override_backup() {
-	if [[ -f "${SCRIPTPATH}/compose/docker-compose.override.yml" ]]; then
+	if [[ -f ${COMPOSE_OVERRIDE} ]]; then
 		local DOCKER_VOLUME_CONFIG
 		run_script 'env_get_into' DOCKER_VOLUME_CONFIG DOCKER_VOLUME_CONFIG
 		if [[ -z ${DOCKER_VOLUME_CONFIG-} ]]; then
@@ -21,10 +21,10 @@ override_backup() {
 			fatal \
 				"Failed to make directory." \
 				"Failing command: {{|FailingCommand|}}mkdir -p \"${DOCKER_VOLUME_CONFIG}/.compose.backups\""
-		cp "${COMPOSE_FOLDER}/docker-compose.override.yml" "${DOCKER_VOLUME_CONFIG}/.compose.backups/docker-compose.override.yml.${BACKUPTIME}" ||
+		cp "${COMPOSE_OVERRIDE}" "${DOCKER_VOLUME_CONFIG}/.compose.backups/docker-compose.override.yml.${BACKUPTIME}" ||
 			fatal \
 				"Failed to copy file." \
-				"Failing command: {{|FailingCommand|}}cp \"${COMPOSE_FOLDER}/docker-compose.override.yml\" \"${DOCKER_VOLUME_CONFIG}/.compose.backups/docker-compose.override.yml.${BACKUPTIME}\""
+				"Failing command: {{|FailingCommand|}}cp \"${COMPOSE_OVERRIDE}\" \"${DOCKER_VOLUME_CONFIG}/.compose.backups/docker-compose.override.yml.${BACKUPTIME}\""
 		run_script 'set_permissions' "${DOCKER_VOLUME_CONFIG}/.compose.backups"
 		info "Removing old '{{|File|}}docker-compose.override.yml{{[-]}}' backups."
 		${FIND} "${DOCKER_VOLUME_CONFIG}/.compose.backups" -type f -name "docker-compose.override.yml.*" -mtime +3 -delete &> /dev/null ||

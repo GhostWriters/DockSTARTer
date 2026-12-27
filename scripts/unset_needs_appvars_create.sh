@@ -23,11 +23,17 @@ unset_needs_appvars_create() {
 
 		# 3. Record app-specific .env state for all added apps
 		for AppName in "${AddedApps[@]-}"; do
-			local AppEnvFile
-			run_script 'app_env_file_into' AppEnvFile "${AppName}"
-			if [[ -f ${AppEnvFile} ]]; then
-				cp -a "${AppEnvFile}" "${timestamps_folder}/$(basename "${AppEnvFile}")"
+			if [[ -z ${AppName} ]]; then
+				continue
 			fi
+			local -a AppEnvFiles
+			run_script 'appvars_filepaths_into' AppEnvFiles "${AppName}"
+			local AppEnvFile
+			for AppEnvFile in "${AppEnvFiles[@]}"; do
+				if [[ -f ${AppEnvFile} ]]; then
+					cp -a "${AppEnvFile}" "${timestamps_folder}/$(basename "${AppEnvFile}")"
+				fi
+			done
 		done
 
 		# 4. Create LastSynced sentinel
@@ -39,12 +45,15 @@ unset_needs_appvars_create() {
 	for AppName in "$@"; do
 		local -u APPNAME=${AppName^^}
 		touch "${timestamps_folder}/LastSynced_${APPNAME}"
-		# Also update the app env timestamp if it exists
+		# Also update the timestamps of its .env.app.* files
+		local -a AppEnvFiles
+		run_script 'appvars_filepaths_into' AppEnvFiles "${AppName}"
 		local AppEnvFile
-		run_script 'app_env_file_into' AppEnvFile "${AppName}"
-		if [[ -f ${AppEnvFile} ]]; then
-			cp -a "${AppEnvFile}" "${timestamps_folder}/$(basename "${AppEnvFile}")"
-		fi
+		for AppEnvFile in "${AppEnvFiles[@]}"; do
+			if [[ -f ${AppEnvFile} ]]; then
+				cp -a "${AppEnvFile}" "${timestamps_folder}/$(basename "${AppEnvFile}")"
+			fi
+		done
 	done
 }
 

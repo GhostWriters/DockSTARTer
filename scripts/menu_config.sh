@@ -94,7 +94,7 @@ menu_config() {
 									'docker_compose' "stop"
 								;;
 							EXTRA) # Down
-								run_script_tui "{{|TitleSuccess|}}Docker Compose" "Stopping and removing all containers, networks, volumes, and images.\n{{|CommandLine|}} ${APPLICATION_COMMAND} --compose down" "" \
+								run_script_tui "{{|TitleSuccess|}}Docker Compose" "Stopping and removing all containers and networks.\n{{|CommandLine|}} ${APPLICATION_COMMAND} --compose down" "" \
 									'docker_compose' "down"
 								;;
 							CANCEL | ESC) # Cancel

@@ -45,7 +45,8 @@ detect_packages() {
 		info "Installing '{{|Folder|}}pkgfile{{[-]}}'."
 		Command="sudo pacman -Sy --noconfirm pkgfile"
 		notice "Running: {{|RunningCommand|}}${Command}{{[-]}}"
-		eval "${REDIRECT}${Command}" ||
+		# The output of this function is the list of packages
+		eval "${REDIRECT}${Command}" >&2 ||
 			fatal \
 				"Failed to install '{{|Folder|}}pkgfile{{[-]}}' from pacman." \
 				"Failing command: {{|FailingCommand|}}${Command}"
@@ -53,7 +54,7 @@ detect_packages() {
 	notice "Updating package information."
 	Command='sudo pkgfile -u'
 	notice "Running: {{|RunningCommand|}}${Command}{{[-]}}"
-	eval "${REDIRECT}${Command}" ||
+	eval "${REDIRECT}${Command}" >&2 ||
 		fatal \
 			"Failed to get updates from pkgfile." \
 			"Failing command: {{|FailingCommand|}}${Command}"

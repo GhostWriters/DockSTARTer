@@ -7,6 +7,7 @@ sanitize_path() {
 	run_script 'sanitize_path_into' result "${1-}"
 	printf '%s\n' "${result}"
 }
+
 test_sanitize_path() {
-	warn "CI does not test menu_app_select."
+	warn "CI does not test sanitize_path."
 }

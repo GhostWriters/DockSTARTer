@@ -22,7 +22,7 @@ env_get_line_into() {
 		return
 	fi
 
-	if [[ ${_egli_VarName_} =~ ^[A-Za-z0-9_]+: ]]; then
+	if [[ ${_egli_VarName_} == *":"* ]]; then
 		# VarName is in the form of "APPNAME:VARIABLE", set new file to use
 		local _egli_APPNAME_=${_egli_VarName_%%:*}
 		run_script 'app_env_file_into' _egli_VarFile_ "${_egli_APPNAME_}"

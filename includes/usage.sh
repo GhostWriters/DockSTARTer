@@ -505,7 +505,7 @@ EOF
 		-M | --menu | "")
 			Found=1
 			#{{|UsageCommand|}}-M --menu{{[-]}} < config-global | global >{{[-]}}
-			#    Load the Global Configutation page in the menu.
+			#    Load the Global Configuration page in the menu.
 			#{{|UsageCommand|}}-M --menu{{[-]}} < {{|UsageOption|}}config-apps{{[-]}} | {{|UsageOption|}}apps{{[-]}} >{{[-]}}
 			#    Load the {{|UsagePage|}}Application Configuration{{[-]}} page in the menu.
 			cat << EOF

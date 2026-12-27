@@ -65,7 +65,11 @@ uninstall() {
 	# Delete the application state folder contents
 	local -a ExcludeFindArgs=()
 	for path in "${ExcludePaths[@]}"; do
-		ExcludeFindArgs+=(-not -path "${path}")
+		# The folders a kept folder is in have to stay as well
+		while [[ ${path} == */?* ]]; do
+			ExcludeFindArgs+=(-not -path "${path}")
+			path="${path%/*}"
+		done
 	done
 
 	if [[ -n ${APPLICATION_CACHE_FOLDER-} && -d ${APPLICATION_CACHE_FOLDER} ]]; then

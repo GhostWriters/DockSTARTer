@@ -187,7 +187,7 @@ add_group() {
 	if command -v getent &> /dev/null; then
 		# Linux, use getent and groupadd
 		if getent group "${GroupName}" &> /dev/null; then
-			# Group alrady exists, nothing to do
+			# Group already exists, nothing to do
 			return 0
 		fi
 		sudo groupadd -f "${GroupName}"
@@ -195,7 +195,7 @@ add_group() {
 	elif command -v dseditgroup &> /dev/null; then
 		# MacOS, use dscl and dseditgroup
 		if dscl . -read /Groups/"${GroupName}" &> /dev/null; then
-			# Group alrady exists, nothing to do
+			# Group already exists, nothing to do
 			return 0
 		fi
 		sudo dseditgroup -o create "${GroupName}"
@@ -235,14 +235,14 @@ expand_vars() {
 		Changed=0
 		for Key in "${!Vars[@]}"; do
 			if [[ ${String} == *"\${${Key}?}"* ]]; then
-				local NewString="${String//\$\{${Key}\?\}/${Vars[${Key}]}}"
+				local NewString="${String//\$\{${Key}\?\}/"${Vars[${Key}]}"}"
 				if [[ ${NewString} != "${String}" ]]; then
 					String="${NewString}"
 					Changed=1
 				fi
 			fi
 			if [[ ${String} == *"\${${Key}}"* ]]; then
-				local NewString="${String//\$\{${Key}\}/${Vars[${Key}]}}"
+				local NewString="${String//\$\{${Key}\}/"${Vars[${Key}]}"}"
 				if [[ ${NewString} != "${String}" ]]; then
 					String="${NewString}"
 					Changed=1
@@ -251,9 +251,12 @@ expand_vars() {
 		done
 		LoopCount+=1
 	done
-	echo "${String}"
+	printf '%s\n' "${String}"
 }
 
+# replace_with_vars STRING [VAR VALUE] ...
+# Replaces each folder VALUE that STRING has as a whole path, or at the start of
+# one, with ${VAR?}.
 replace_with_vars() {
 	local String="$1"
 	shift
@@ -268,17 +271,21 @@ replace_with_vars() {
 	for Key in "${Keys[@]}"; do
 		local Value="${Vars[$Key]}"
 		if [[ -n ${Value-} ]]; then
-			local Pattern="${Value//\\/\\\\}" # Escape backslash first
-			Pattern="${Pattern//\*/\\*}"      # Escape *
-			Pattern="${Pattern//\?/\\?}"      # Escape ?
-			Pattern="${Pattern//\[/\\[}"      # Escape [
-			Pattern="${Pattern//\]/\\]}"      # Escape ]
-
-			local Replacement="\${${Key}?}"
-			String="${String//${Pattern}/${Replacement}}"
+			local Replacement="\${${Key}?}" Done=""
+			while [[ ${String} == *"${Value}"* ]]; do
+				Done+="${String%%"${Value}"*}"
+				String="${String#*"${Value}"}"
+				if [[ ${String} == [[:alnum:]._-]* || ${Done} == *[[:alnum:]._-] ]]; then
+					# Part of a longer path, such as /home/user in /home/user2 or /mnt/home/user
+					Done+="${Value}"
+				else
+					Done+="${Replacement}"
+				fi
+			done
+			String="${Done}${String}"
 		fi
 	done
-	echo "${String}"
+	printf '%s\n' "${String}"
 }
 
 table_pipe() {
@@ -454,12 +461,11 @@ get_toml_val_into() {
 		if [[ ${_gtvi_current_section_} == "${_gtvi_section_}" && ${_gtvi_key_} == "${_gtvi_target_key_}" ]]; then
 			_gtvi_val_="${_gtvi_val_#"${_gtvi_val_%%[![:space:]]*}"}"
 			_gtvi_val_="${_gtvi_val_%"${_gtvi_val_##*[![:space:]]}"}"
-			if [[ ${_gtvi_val_} == \"*\" ]]; then
-				_gtvi_val_="${_gtvi_val_#\"}"
-				_gtvi_val_="${_gtvi_val_%\"}"
-			elif [[ ${_gtvi_val_} == \'*\' ]]; then
-				_gtvi_val_="${_gtvi_val_#\'}"
-				_gtvi_val_="${_gtvi_val_%\'}"
+			if [[ ${_gtvi_val_} =~ ^\"(([^\"\\]|\\.)*)\"[[:space:]]*(#.*)?$ ]]; then
+				_gtvi_val_="${BASH_REMATCH[1]//\\\"/\"}"
+				_gtvi_val_="${_gtvi_val_//\\\\/\\}"
+			elif [[ ${_gtvi_val_} =~ ^\'([^\']*)\'[[:space:]]*(#.*)?$ ]]; then
+				_gtvi_val_="${BASH_REMATCH[1]}"
 			else
 				_gtvi_val_="${_gtvi_val_%%#*}"
 				_gtvi_val_="${_gtvi_val_%"${_gtvi_val_##*[![:space:]]}"}"
@@ -662,7 +668,8 @@ set_toml_val_string() {
 
 	# If the string contains single quotes, we MUST use double quotes
 	if [[ ${new_val} == *"'"* ]]; then
-		# Escape double quotes and wrap in double quotes
+		# Escape backslashes and double quotes, and wrap in double quotes
+		new_val="${new_val//\\/\\\\}"
 		new_val="\"${new_val//\"/\\\"}\""
 	else
 		# Use clean single quotes for everything else

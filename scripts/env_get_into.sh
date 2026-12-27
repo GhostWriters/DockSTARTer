@@ -16,11 +16,11 @@ env_get_into() {
 	local _egi_VarFile_=${3:-$COMPOSE_ENV}
 
 	if ! run_script 'varname_is_valid' "${_egi_VarName_}"; then
-		error "{{[cyan]}}${_egi_VarName_}{{[-]}} is an invalid variable name."
+		error "'{{|Var|}}${_egi_VarName_}{{[-]}}' is an invalid variable name."
 		return
 	fi
 
-	if [[ ${_egi_VarName_} =~ ^[A-Za-z0-9_]+: ]]; then
+	if [[ ${_egi_VarName_} == *":"* ]]; then
 		# VarName is in the form of "APPNAME:VARIABLE", set new file to use
 		local _egi_APPNAME_=${_egi_VarName_%%:*}
 		run_script 'app_env_file_into' _egi_VarFile_ "${_egi_APPNAME_}"

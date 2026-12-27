@@ -70,28 +70,28 @@ expand_vars_using_varfile() {
 			# Only attempt replacement if we found a value for this key
 			if [[ -n ${Vars[${Key}]+x} ]]; then
 				if [[ ${String} == *"\${${Key}?}"* ]]; then
-					local NewString="${String//\$\{${Key}\?\}/${Vars[${Key}]}}"
+					local NewString="${String//\$\{${Key}\?\}/"${Vars[${Key}]}"}"
 					if [[ ${NewString} != "${String}" ]]; then
 						String="${NewString}"
 						Changed=1
 					fi
 				fi
 				if [[ ${String} == *"\${${Key}-}"* ]]; then
-					local NewString="${String//\$\{${Key}-\}/${Vars[${Key}]}}"
+					local NewString="${String//\$\{${Key}-\}/"${Vars[${Key}]}"}"
 					if [[ ${NewString} != "${String}" ]]; then
 						String="${NewString}"
 						Changed=1
 					fi
 				fi
 				if [[ ${String} == *"\${${Key}}"* ]]; then
-					local NewString="${String//\$\{${Key}\}/${Vars[${Key}]}}"
+					local NewString="${String//\$\{${Key}\}/"${Vars[${Key}]}"}"
 					if [[ ${NewString} != "${String}" ]]; then
 						String="${NewString}"
 						Changed=1
 					fi
 				fi
 				if [[ ${String} == *"\$${Key}"* ]]; then
-					local NewString="${String//\$${Key}/${Vars[${Key}]}}"
+					local NewString="${String//\$${Key}/"${Vars[${Key}]}"}"
 					if [[ ${NewString} != "${String}" ]]; then
 						String="${NewString}"
 						Changed=1
@@ -122,6 +122,7 @@ PARTIAL_B='ial'
 Mixed='\${SIMPLE} text'
 SHORT='ShortValue'
 SHORT_LONG='LongValue'
+AMPERSAND='R&B'
 "
 
 	# shellcheck disable=SC2016 # Expressions don't expand in single quotes, use double quotes for that.
@@ -140,6 +141,7 @@ SHORT_LONG='LongValue'
 		Partial_Safe '$SHORT and $SHORT_LONG' '' 'ShortValue and LongValue'
 		Partial_Safe_Rev '$SHORT_LONG and $SHORT' '' 'LongValue and ShortValue'
 		DashSyntax '${SIMPLE-}' '' 'SimpleValue'
+		Ampersand '/${AMPERSAND}/$AMPERSAND' '' '/R&B/R&B'
 	)
 
 	local VarFile

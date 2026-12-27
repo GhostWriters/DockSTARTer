@@ -3,6 +3,7 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 declare -a _dependencies_list=(
+	find
 	stat
 )
 
@@ -38,19 +39,25 @@ needs_appvars_create() {
 		fi
 
 		for AppName in "${AddedApps[@]-}"; do
-			local -l appname=${AppName}
-			local AppEnvFile
-			run_script 'app_env_file_into' AppEnvFile "${appname}"
-			if file_changed "${AppEnvFile}"; then
-				return 0
+			if [[ -z ${AppName} ]]; then
+				continue
 			fi
+			local -l appname=${AppName}
+			local -a AppEnvFiles
+			run_script 'appvars_filepaths_into' AppEnvFiles "${appname}"
+			local AppEnvFile
+			for AppEnvFile in "${AppEnvFiles[@]}"; do
+				if file_changed "${AppEnvFile}"; then
+					return 0
+				fi
+			done
 
 			local baseappname
 			run_script 'appname_to_baseappname_into' baseappname "${appname}"
 			local AppTemplateDir
 			run_script 'app_template_folder_into' AppTemplateDir "${baseappname}"
 			if [[ -d ${AppTemplateDir} ]]; then
-				if [[ -n $(find "${AppTemplateDir}" -newer "${SentinelFile}" -print -quit) ]]; then
+				if [[ -n $(${FIND} "${AppTemplateDir}" -newer "${SentinelFile}" -print -quit) ]]; then
 					return 0
 				fi
 			fi
@@ -65,11 +72,14 @@ needs_appvars_create() {
 			return 0
 		fi
 
+		local -a AppEnvFiles
+		run_script 'appvars_filepaths_into' AppEnvFiles "${appname}"
 		local AppEnvFile
-		run_script 'app_env_file_into' AppEnvFile "${appname}"
-		if file_changed "${AppEnvFile}"; then
-			return 0
-		fi
+		for AppEnvFile in "${AppEnvFiles[@]}"; do
+			if file_changed "${AppEnvFile}"; then
+				return 0
+			fi
+		done
 
 		local baseappname
 		run_script 'appname_to_baseappname_into' baseappname "${appname}"
@@ -93,7 +103,7 @@ needs_appvars_create() {
 		fi
 
 		if [[ -d ${AppTemplateDir} ]]; then
-			if [[ -n $(find "${AppTemplateDir}" -newer "${NewestSentinel}" -print -quit) ]]; then
+			if [[ -n $(${FIND} "${AppTemplateDir}" -newer "${NewestSentinel}" -print -quit) ]]; then
 				return 0
 			fi
 		fi
