@@ -130,25 +130,23 @@ _tui_backtitle_() {
 	local -i CenterHeadingLength=${#CleanCenterHeading}
 	local -i RightHeadingLength=${#CleanRightHeading}
 
-	# Calculate padding
+	# Center the name, or move it left if the right heading needs the room
+	local -i FreeLength=$((HeadingLength - LeftHeadingLength - CenterHeadingLength - RightHeadingLength))
 	local -i LeftPadding=$(((HeadingLength - CenterHeadingLength) / 2 - LeftHeadingLength))
-	# Ensure left padding is not negative
-	if [[ LeftPadding -lt 0 ]]; then
-		LeftPadding=0
+	if [[ LeftPadding -gt FreeLength ]]; then
+		LeftPadding=${FreeLength}
 	fi
-	local -i EndOfCenterHeading=$((LeftHeadingLength + LeftPadding + CenterHeadingLength))
-
-	# Recalculate right padding based on adjusted left padding
-	local RightPadding=$((HeadingLength - EndOfCenterHeading - RightHeadingLength))
-
-	# Ensure right padding is not negative
+	if [[ LeftPadding -lt 1 ]]; then
+		LeftPadding=1
+	fi
+	local -i RightPadding=$((FreeLength - LeftPadding))
 	if [[ RightPadding -lt 0 ]]; then
 		RightPadding=0
 	fi
 
 	printf -v BACKTITLE "%s%*s%s%*s%s" \
 		"${LeftHeading}" \
-		"${LeftPadding}" " " "${CenterHeading}" "${RightPadding}" " " \
+		"${LeftPadding}" "" "${CenterHeading}" "${RightPadding}" "" \
 		"${RightHeading}"
 
 	if use_dialog; then
