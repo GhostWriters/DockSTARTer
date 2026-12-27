@@ -3,6 +3,10 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 set_permissions() {
+	# set_permissions [PATH [UID GID]]
+	#
+	# Gives PATH, and what's in it, to the user and group that run DockSTARTer, unless either
+	# is root's, and sets the permissions. With a UID and GID, PATH alone is given to those.
 	local CH_PATH=${1:-$SCRIPTPATH}
 	case "${CH_PATH}" in
 		# https://en.wikipedia.org/wiki/Unix_filesystem
@@ -24,11 +28,15 @@ set_permissions() {
 	esac
 	local CH_PUID=${2:-$DETECTED_PUID}
 	local CH_PGID=${3:-$DETECTED_PGID}
-	if [[ ${CH_PUID} -ne 0 ]] && [[ ${CH_PGID} -ne 0 ]]; then
+	local -a Recursive=(-R)
+	if [[ -n ${2-} ]]; then
+		Recursive=()
+	fi
+	if [[ -n ${2-} || (${CH_PUID} -ne 0 && ${CH_PGID} -ne 0) ]]; then
 		info "Taking ownership of '{{|Folder|}}${CH_PATH}{{[-]}}' for user '{{|User|}}${CH_PUID}{{[-]}}' and group '{{|User|}}${CH_PGID}{{[-]}}'"
-		sudo chown -R "${CH_PUID}":"${CH_PGID}" "${CH_PATH}" &> /dev/null || true
+		sudo chown "${Recursive[@]}" "${CH_PUID}":"${CH_PGID}" "${CH_PATH}" &> /dev/null || true
 		info "Setting file and folder permissions in '{{|Folder|}}${CH_PATH}{{[-]}}'"
-		sudo chmod -R a=,a+rX,u+w,g+w "${CH_PATH}" &> /dev/null || true
+		sudo chmod "${Recursive[@]}" a=,a+rX,u+w,g+w "${CH_PATH}" &> /dev/null || true
 	fi
 	info "Setting executable permission on '{{|File|}}${SCRIPTNAME}{{[-]}}'"
 	sudo chmod +x "${SCRIPTNAME}" &> /dev/null ||

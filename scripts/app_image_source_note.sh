@@ -11,7 +11,7 @@ app_image_source_note() {
 	# differs from its last merge and its config folder holds files: each image may
 	# keep the app's settings in a different place. It never changes the folder. With
 	# no record yet, the last merge counts as the default image. VarFile (the global
-	# .env file if not given) expands the app's .folders entries.
+	# .env file if not given) has the variables of the app's folders.
 	local -u APPNAME=${1-}
 	local -l appname=${APPNAME}
 	local Source=${2-}
@@ -57,7 +57,7 @@ _app_image_source_name_() {
 	fi
 }
 
-# Returns true if any of appname's config folders (.folders entries in
+# Returns true if any of appname's config folders (those of appfolders_list_into in
 # DOCKER_VOLUME_CONFIG) holds files, setting OutVar to the first that does. One
 # that can't be read counts as used; one that doesn't exist doesn't.
 _app_image_source_used_config_folder_() {
@@ -66,25 +66,14 @@ _app_image_source_used_config_folder_() {
 	local _aisucf_VarFile_=${3-}
 	_aisucf_out_=""
 
-	local _aisucf_FoldersFile_
-	run_script 'app_instance_file_into' _aisucf_FoldersFile_ "${_aisucf_appname_}" "*.folders"
-	if [[ ! -f ${_aisucf_FoldersFile_} ]]; then
-		return 1
-	fi
-	local -a _aisucf_Lines_=()
-	readarray -t _aisucf_Lines_ < "${_aisucf_FoldersFile_}"
-	local _aisucf_Line_
-	for _aisucf_Line_ in "${_aisucf_Lines_[@]}"; do
-		_aisucf_Line_="${_aisucf_Line_#"${_aisucf_Line_%%[![:space:]]*}"}"
-		_aisucf_Line_="${_aisucf_Line_%"${_aisucf_Line_##*[![:space:]]}"}"
-		if [[ -z ${_aisucf_Line_} || ${_aisucf_Line_} == "#"* || ${_aisucf_Line_} != *DOCKER_VOLUME_CONFIG* ]]; then
+	local -a _aisucf_Folders_=()
+	run_script 'appfolders_list_into' _aisucf_Folders_ "${_aisucf_appname_}" "${_aisucf_VarFile_}"
+	local -i _aisucf_i_
+	for ((_aisucf_i_ = 0; _aisucf_i_ < ${#_aisucf_Folders_[@]}; _aisucf_i_ += 3)); do
+		if [[ ${_aisucf_Folders_[_aisucf_i_]} != *DOCKER_VOLUME_CONFIG* ]]; then
 			continue
 		fi
-		local _aisucf_Folder_
-		_aisucf_Folder_="$(run_script 'expand_vars_using_varfile' "${_aisucf_Line_}" "" "${_aisucf_VarFile_}")"
-		if [[ -z ${_aisucf_Folder_} ]]; then
-			continue
-		fi
+		local _aisucf_Folder_="${_aisucf_Folders_[_aisucf_i_ + 1]}"
 		if [[ ! -e ${_aisucf_Folder_} ]]; then
 			# Missing, unless its nearest existing parent can't be searched, which
 			# hides whether it exists.
