@@ -42,8 +42,9 @@ declare -gx BACKTITLE=''
 
 declare -igx LINES COLUMNS
 
+# Whether dialog draws the menus: if it's the chosen one, or if whiptail isn't installed.
 use_dialog() {
-	[[ ${D["ui.display_engine"]-} == dialog && -n ${DIALOG-} ]]
+	[[ -n ${DIALOG-} && (${D["ui.display_engine"]-} == dialog || -z ${WHIPTAIL-}) ]]
 }
 
 use_whiptail() {
