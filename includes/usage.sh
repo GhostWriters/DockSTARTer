@@ -114,7 +114,7 @@ EOF
 	Run docker compose commands. If no command is given, it does an '{{|UsageOption|}}update{{[-]}}'.
 	The '{{|UsageOption|}}update{{[-]}}' command is the same as a '{{|UsageOption|}}pull{{[-]}}' followed by an '{{|UsageOption|}}up{{[-]}}'
 {{|UsageCommand|}}-c --compose{{[-]}} < {{|UsageOption|}}generate{{[-]}} | {{|UsageOption|}}merge{{[-]}} >{{[-]}}
-	Generates the '{{|UsageFile|}}docker-compose.yml{{[-]}} file
+	Generates the '{{|UsageFile|}}docker-compose.yml{{[-]}}' file
 EOF
 			;;&
 		--config-display-engine | --display-engine | "")
@@ -477,10 +477,10 @@ EOF
 	Update {{|ApplicationName|}}${TEMPLATES_NAME}{{[-]}} to the specified branch, tag, or commit
 EOF
 			;;&
-		-u | --uninstall | "")
+		--uninstall | "")
 			Found=1
 			cat << EOF
-{{|UsageCommand|}}-u --uninstall{{[-]}}
+{{|UsageCommand|}}--uninstall{{[-]}}
 	Uninstall {{|ApplicationName|}}${APPLICATION_NAME}{{[-]}}
 EOF
 			;;&
