@@ -460,7 +460,7 @@ menu_value_prompt() {
 							;;
 						P[GU]ID)
 							if [[ ${StrippedValue} =~ ^[0-9]+$ ]]; then
-								if [[ 10#${StrippedValue} -eq 0 ]]; then
+								if ((10#${StrippedValue} == 0)); then
 									if run_script 'question_prompt' --maximized Y "${DialogHeading}\n\nRunning as {{|Highlight|}}root{{[-]}} is not recommended. Would you like to select a different ID?" "${Title}" ""; then
 										ValueValid="false"
 									else
@@ -476,7 +476,7 @@ menu_value_prompt() {
 							;;
 						*)
 							if [[ ${VarName} =~ ^${APPNAME}__PORT_[0-9]+$ ]]; then
-								if [[ ${StrippedValue} =~ ^[0-9]+$ ]] && [[ 10#${StrippedValue} -le 65535 ]]; then
+								if [[ ${StrippedValue} =~ ^[0-9]+$ ]] && ((10#${StrippedValue} <= 65535)); then
 									ValueValid="true"
 								else
 									ValueValid="false"

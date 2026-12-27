@@ -32,6 +32,7 @@ env_set_literal() {
 		touchfile "${VAR_FILE}"
 	fi
 	# The second command ends the last line with a newline if it has none
+	# shellcheck disable=SC1003,SC2016 # The $ and \ are for sed.
 	${SED} -i -e "/^\s*${SET_VAR}\s*=/d" -e '$a\' "${VAR_FILE}" || true
 	echo "${SET_VAR}=${NEW_VAL}" >> "${VAR_FILE}" ||
 		fatal \

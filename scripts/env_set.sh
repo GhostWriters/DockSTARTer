@@ -35,6 +35,7 @@ env_set() {
 		touchfile "${VAR_FILE}"
 	fi
 	# The second command ends the last line with a newline if it has none
+	# shellcheck disable=SC1003,SC2016 # The $ and \ are for sed.
 	${SED} -i -e "/^\s*${SET_VAR}\s*=/d" -e '$a\' "${VAR_FILE}" || true
 	echo "${SET_VAR}=${NEW_VAL}" >> "${VAR_FILE}" ||
 		fatal \
@@ -72,7 +73,7 @@ _env_set_quote_() {
 test_env_set() {
 	local ForcePass='' # Force the tests to pass even on failure if set to a non-empty value
 	local -i result=0
-	# shellcheck disable=SC2016 # Expressions don't expand in single quotes, use double quotes for that.
+	# shellcheck disable=SC1003,SC2016 # The values have backslashes and $ as they are.
 	local -a Test=(
 		'' "''"
 		'plain' "'plain'"
