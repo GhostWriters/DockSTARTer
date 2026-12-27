@@ -146,7 +146,7 @@ sudo reboot
 ds
 ```
 
-To run DockSTARTer, use the command above. You should now see the main menu from the screenshots. Select `Configuration` and then `Full Setup`, and you will be guided through selecting apps and starting containers.
+To run DockSTARTer, use the command above. You should now see the main menu from the screenshots. Select `Configuration` and then `Full Setup`, and you will be guided through your settings and selecting apps. After that, select `Start All Applications`.
 
 See our [documentation](https://dockstarter.com/introduction/) for more detailed information.
 

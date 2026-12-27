@@ -112,8 +112,9 @@ config_theme() {
 	D+=( # Dialog positioning adjustment values
 		["WindowColsAdjust"]=4
 		["WindowRowsAdjust"]=4
-		["TextColsAdjust"]=4
+		["TextColsAdjust"]=5 # with one to spare, as dialog wraps a full line that ends with a color
 		["TextRowsAdjust"]=5
+		["WhiptailButtonRows"]=1
 	)
 
 	local sem_p sem_s dir_p dir_s
@@ -161,6 +162,7 @@ config_theme() {
 
 	if is_true "${D["ui.large_buttons"]}"; then
 		WhiptailOptions+=(--fullbuttons)
+		D["WhiptailButtonRows"]=3
 	fi
 
 	if is_true "${D["ui.borders"]}"; then
@@ -172,7 +174,6 @@ config_theme() {
 	fi
 	if is_true "${D["ui.scrollbar"]}"; then
 		DialogOptions+=" --scrollbar"
-		WhiptailOptions+=(--scrolltext)
 	else
 		DialogOptions+=" --no-scrollbar"
 	fi

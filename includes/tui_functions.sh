@@ -58,32 +58,17 @@ set_screen_size() {
 	LINES=$(tput lines)
 }
 
-_tui_backtitle_() {
-	local LC_ALL=${TUI_CTYPE:-C} # count characters, not bytes
-	local LeftHeading CenterHeading RightHeading
-
-	local LeftHeading="{{|Hostname|}}${HOSTNAME}{{[-]}}"
-	local -A FlagOption=(
-		["DEBUG"]="DEBUG"
-		["FORCE"]="FORCE"
-		["VERBOSE"]="VERBOSE"
-		["ASSUMEYES"]="YES"
-	)
-	local FlagsEnabled
-	for Flag in DEBUG FORCE VERBOSE ASSUMEYES; do
-		if [[ -n ${!Flag-} ]]; then
-			if [[ -n ${FlagsEnabled-} ]]; then
-				FlagsEnabled+="{{|ApplicationFlagsSpace|}}|{{[-]}}"
-			fi
-			FlagsEnabled+="{{|ApplicationFlags|}}${FlagOption["${Flag}"]}{{[-]}}"
-		fi
-	done
-	if [[ -n ${FlagsEnabled-} ]]; then
-		LeftHeading+=" {{|ApplicationFlagsBrackets|}}|${FlagsEnabled}{{|ApplicationFlagsBrackets|}}|{{[-]}}"
+# _tui_versions_into_ VersionsRef
+# Gives the versions for the title line, with a * in front of one that has an update. That
+# asks GitHub, so the answer is kept for ten minutes, or until one of the versions changes.
+_tui_versions_into_() {
+	local -n _tuv_out_="${1}"
+	local Commits
+	Commits="$(git -C "${SCRIPTPATH}" rev-parse HEAD 2> /dev/null || true) $(git -C "${TEMPLATES_PARENT_FOLDER}" rev-parse HEAD 2> /dev/null || true)"
+	if [[ ${Commits} == "${_TUI_VERSIONS_COMMITS_-}" && $((SECONDS - _TUI_VERSIONS_TIME_)) -lt 600 ]]; then
+		_tuv_out_="${_TUI_VERSIONS_}"
+		return
 	fi
-	local CenterHeading="{{|ApplicationName|}}${APPLICATION_NAME}{{[-]}}"
-
-	local RightHeading=''
 
 	local UpdateFlag="{{|ApplicationUpdate|}}*{{[-]}}"
 	local ApplicationUpdateFlag=" "
@@ -113,8 +98,40 @@ _tui_backtitle_() {
 		TemplatesUpdateFlag=${UpdateFlag}
 		TemplatesVersionColor="{{|ApplicationUpdate|}}"
 	fi
-	RightHeading+="${ApplicationUpdateFlag}{{|ApplicationVersionBrackets|}}A:[{{[-]}}${ApplicationVersionColor}${CurrentVersion}{{|ApplicationVersionBrackets|}}]{{[-]}}"
-	RightHeading+="${TemplatesUpdateFlag}{{|ApplicationVersionBrackets|}}T:[{{[-]}}${TemplatesVersionColor}${CurrentTemplatesVersion}{{|ApplicationVersionBrackets|}}]{{[-]}}"
+	_TUI_VERSIONS_="${ApplicationUpdateFlag}{{|ApplicationVersionBrackets|}}A:[{{[-]}}${ApplicationVersionColor}${CurrentVersion}{{|ApplicationVersionBrackets|}}]{{[-]}}"
+	_TUI_VERSIONS_+="${TemplatesUpdateFlag}{{|ApplicationVersionBrackets|}}T:[{{[-]}}${TemplatesVersionColor}${CurrentTemplatesVersion}{{|ApplicationVersionBrackets|}}]{{[-]}}"
+	_TUI_VERSIONS_COMMITS_="${Commits}"
+	_TUI_VERSIONS_TIME_=${SECONDS}
+	_tuv_out_="${_TUI_VERSIONS_}"
+}
+
+_tui_backtitle_() {
+	local LC_ALL=${TUI_CTYPE:-C} # count characters, not bytes
+	local LeftHeading CenterHeading RightHeading
+
+	local LeftHeading="{{|Hostname|}}${HOSTNAME}{{[-]}}"
+	local -A FlagOption=(
+		["DEBUG"]="DEBUG"
+		["FORCE"]="FORCE"
+		["VERBOSE"]="VERBOSE"
+		["ASSUMEYES"]="YES"
+	)
+	local FlagsEnabled
+	for Flag in DEBUG FORCE VERBOSE ASSUMEYES; do
+		if [[ -n ${!Flag-} ]]; then
+			if [[ -n ${FlagsEnabled-} ]]; then
+				FlagsEnabled+="{{|ApplicationFlagsSpace|}}|{{[-]}}"
+			fi
+			FlagsEnabled+="{{|ApplicationFlags|}}${FlagOption["${Flag}"]}{{[-]}}"
+		fi
+	done
+	if [[ -n ${FlagsEnabled-} ]]; then
+		LeftHeading+=" {{|ApplicationFlagsBrackets|}}|${FlagsEnabled}{{|ApplicationFlagsBrackets|}}|{{[-]}}"
+	fi
+	local CenterHeading="{{|ApplicationName|}}${APPLICATION_NAME}{{[-]}}"
+
+	local RightHeading
+	_tui_versions_into_ RightHeading
 
 	local -i HeadingLength
 	set_screen_size
@@ -130,25 +147,23 @@ _tui_backtitle_() {
 	local -i CenterHeadingLength=${#CleanCenterHeading}
 	local -i RightHeadingLength=${#CleanRightHeading}
 
-	# Calculate padding
+	# Center the name, or move it left if the right heading needs the room
+	local -i FreeLength=$((HeadingLength - LeftHeadingLength - CenterHeadingLength - RightHeadingLength))
 	local -i LeftPadding=$(((HeadingLength - CenterHeadingLength) / 2 - LeftHeadingLength))
-	# Ensure left padding is not negative
-	if [[ LeftPadding -lt 0 ]]; then
-		LeftPadding=0
+	if [[ LeftPadding -gt FreeLength ]]; then
+		LeftPadding=${FreeLength}
 	fi
-	local -i EndOfCenterHeading=$((LeftHeadingLength + LeftPadding + CenterHeadingLength))
-
-	# Recalculate right padding based on adjusted left padding
-	local RightPadding=$((HeadingLength - EndOfCenterHeading - RightHeadingLength))
-
-	# Ensure right padding is not negative
+	if [[ LeftPadding -lt 1 ]]; then
+		LeftPadding=1
+	fi
+	local -i RightPadding=$((FreeLength - LeftPadding))
 	if [[ RightPadding -lt 0 ]]; then
 		RightPadding=0
 	fi
 
 	printf -v BACKTITLE "%s%*s%s%*s%s" \
 		"${LeftHeading}" \
-		"${LeftPadding}" " " "${CenterHeading}" "${RightPadding}" " " \
+		"${LeftPadding}" "" "${CenterHeading}" "${RightPadding}" "" \
 		"${RightHeading}"
 
 	if use_dialog; then
@@ -169,9 +184,24 @@ tui_exec() {
 }
 
 _dialog_() {
+	local -a Arguments=("$@")
+	local -i i
+	for ((i = 0; i + 3 < ${#Arguments[@]}; i++)); do
+		case "${Arguments[i]}" in
+			--checklist | --form | --inputbox | --inputmenu | --menu | --msgbox | --programbox | --radiolist | --yesno)
+				# The text, the height and the width follow. dialog's own wrapping loses
+				# characters if there are several color codes near the end of a line.
+				local -i TextCols=$((Arguments[i + 3] - D["TextColsAdjust"]))
+				if [[ TextCols -gt 0 ]]; then
+					_tui_wrap_text_into_ Arguments["$((i + 1))"] "${Arguments[i + 1]}" "${TextCols}"
+				fi
+				break
+				;;
+		esac
+	done
 	local -a DialogOptions=()
 	local Option _rsi_opt_
-	for Option in "$@"; do
+	for Option in "${Arguments[@]}"; do
 		resolve_styles_into _rsi_opt_ DC "${Option}"
 		DialogOptions+=("${_rsi_opt_}")
 	done
@@ -348,6 +378,7 @@ run_command_tui() {
 # Saves the count of consumed positional args to CountRef — caller must: shift "${CountRef}"
 # Sets _DIALOG_EXIT_BUTTON_ to 1 for --exit-button (Cancel and Exit) or 2 for --exit-only (Exit
 # in place of Cancel); the caller remaps the return codes.
+# Sets _DIALOG_SHORT_TEXT_ to the text of --short-text:, for windows that are too small for the full one.
 _dialog_parse_options_() {
 	local -n _dpo_opts_="${1}"
 	local -n _dpo_max_="${2}"
@@ -355,12 +386,14 @@ _dialog_parse_options_() {
 	_dpo_max_=0
 	_dpo_cnt_=0
 	_DIALOG_EXIT_BUTTON_=0
+	_DIALOG_SHORT_TEXT_=''
 	local _dpo_exit_btn_=0
 	local _dpo_cancel_label_=""
 	shift 3
 	while [[ ${1-} == --* ]]; do
 		case "${1}" in
 			--maximized) _dpo_max_=1 ;;
+			--short-text:*) _DIALOG_SHORT_TEXT_="${1#*:}" ;;
 			--timeout:*) _dpo_opts_+=("--timeout" "${1#*:}") ;;
 			--exit-button) _dpo_exit_btn_=1 ;;
 			--exit-only) _dpo_exit_btn_=2 ;;
@@ -394,6 +427,7 @@ _dialog_parse_options_() {
 # Uses namerefs to modify the caller's WhiptailOptions and Maximized variables directly.
 # Saves the count of consumed positional args to CountRef — caller must: shift "${CountRef}"
 # Sets _DIALOG_EXIT_BUTTON_ to 2 for --exit-only (Exit in place of Cancel); the caller remaps the return code.
+# Sets _DIALOG_SHORT_TEXT_ to the text of --short-text:, for windows that are too small for the full one.
 _whiptail_parse_options_() {
 	local -n _wpo_opts_="${1}"
 	local -n _wpo_max_="${2}"
@@ -401,10 +435,12 @@ _whiptail_parse_options_() {
 	_wpo_max_=0
 	_wpo_cnt_=0
 	_DIALOG_EXIT_BUTTON_=0
+	_DIALOG_SHORT_TEXT_=''
 	shift 3
 	while [[ ${1-} == --* ]]; do
 		case "${1}" in
 			--maximized) _wpo_max_=1 ;;
+			--short-text:*) _DIALOG_SHORT_TEXT_="${1#*:}" ;;
 			--timeout:*) ;;     # ignore
 			--exit-button) ;;   # ignore — whiptail shows default OK + Cancel
 			--extra-button) ;;  # ignore — no third button in whiptail
@@ -476,6 +512,83 @@ _whiptail_calc_list_width_() {
 	_dclw_w_=0
 }
 
+# _tui_wrap_text_into_ TextRef Text Width
+# Wraps the lines of a text at Width, without counting its styles.
+_tui_wrap_text_into_() {
+	local LC_ALL=${TUI_CTYPE:-C} # count characters, not bytes
+	local -n _twt_out_="${1}"
+	local -i _twt_width_="${3}"
+	local _twt_rest_ _twt_line_ _twt_space_ _twt_word_ _twt_clean_ _twt_wrapped_=""
+	while IFS= read -r _twt_rest_; do
+		_twt_line_=""
+		strip_styles_into _twt_clean_ "${_twt_rest_}"
+		if [[ ${#_twt_clean_} -gt _twt_width_ ]]; then
+			while [[ ${_twt_rest_} =~ ^(\ *)([^\ ]+)(.*)$ ]]; do
+				_twt_space_="${BASH_REMATCH[1]}"
+				_twt_word_="${BASH_REMATCH[2]}"
+				_twt_rest_="${BASH_REMATCH[3]}"
+				strip_styles_into _twt_clean_ "${_twt_line_}${_twt_space_}${_twt_word_}"
+				if [[ -n ${_twt_line_} && ${#_twt_clean_} -gt _twt_width_ ]]; then
+					_twt_wrapped_+="${_twt_line_}"$'\n'
+					_twt_line_="${_twt_word_}"
+				else
+					_twt_line_+="${_twt_space_}${_twt_word_}"
+				fi
+			done
+		fi
+		_twt_wrapped_+="${_twt_line_}${_twt_rest_}"$'\n'
+	done <<< "${2//\\n/$'\n'}"
+	_twt_out_="${_twt_wrapped_%$'\n'}"
+}
+
+# _tui_text_rows_into_ RowsRef Text Width
+# Counts the lines of a text that is wrapped at Width.
+_tui_text_rows_into_() {
+	local -n _ttr_rows_="${1}"
+	local _ttr_text_
+	_tui_wrap_text_into_ _ttr_text_ "${2}" "${3}"
+	local -a _ttr_lines_
+	readarray -t _ttr_lines_ <<< "${_ttr_text_}"
+	_ttr_rows_=${#_ttr_lines_[@]}
+}
+
+# _dialog_list_rows_into_ RowsRef Text
+# Counts the lines that a maximized dialog has left for a list below a text.
+_dialog_list_rows_into_() {
+	local -n _dlr_rows_="${1}"
+	local -i _dlr_text_rows_
+	set_screen_size
+	_tui_text_rows_into_ _dlr_text_rows_ "${2}" "$((COLUMNS - D["WindowColsAdjust"] - D["TextColsAdjust"]))"
+	# 7: the borders of the window and of the list, an empty line, a separator and the buttons
+	_dlr_rows_=$((LINES - D["WindowRowsAdjust"] - _dlr_text_rows_ - 7))
+}
+
+# _whiptail_cut_items_ ItemsRef
+# Cuts the texts of a checklist or a radiolist at the width of the screen. whiptail doesn't,
+# and long ones cover the border of its window.
+_whiptail_cut_items_() {
+	local LC_ALL=${TUI_CTYPE:-C} # count characters, not bytes
+	local -n _wci_items_="${1}"
+	local _wci_clean_
+	local -i _wci_i_ _wci_tag_width_=0
+	for ((_wci_i_ = 0; _wci_i_ < ${#_wci_items_[@]}; _wci_i_ += 3)); do
+		strip_styles_into _wci_clean_ "${_wci_items_[_wci_i_]}"
+		if [[ ${#_wci_clean_} -gt _wci_tag_width_ ]]; then
+			_wci_tag_width_=${#_wci_clean_}
+		fi
+	done
+	set_screen_size
+	# 12: the borders, the checkbox and the spaces
+	local -i _wci_width_=$((COLUMNS - _wci_tag_width_ - 12))
+	if [[ _wci_width_ -lt 1 ]]; then
+		return
+	fi
+	for ((_wci_i_ = 1; _wci_i_ < ${#_wci_items_[@]}; _wci_i_ += 3)); do
+		strip_styles_into _wci_clean_ "${_wci_items_[_wci_i_]}"
+		_wci_items_[_wci_i_]="${_wci_clean_:0:_wci_width_}"
+	done
+}
+
 # _dialog_calc_text_size_ WindowHeightRef WindowWidthRef Message Title Maximized
 # Computes WindowHeight and WindowWidth for text-based dialogs (msgbox, inputbox, form, yesno).
 # Uses namerefs to set the caller's WindowHeight and WindowWidth variables directly.
@@ -500,6 +613,7 @@ _dialog_calc_text_size_() {
 # _whiptail_calc_text_size_ WindowHeightRef WindowWidthRef Message Title Maximized
 # Computes WindowHeight and WindowWidth for text-based dialogs (msgbox, inputbox, form, yesno).
 # Uses namerefs to set the caller's WindowHeight and WindowWidth variables directly.
+# Leaves the size to whiptail (0) if the text doesn't fit: it uses the whole screen, and scrolls if that isn't enough.
 _whiptail_calc_text_size_() {
 	local -n _dcts_h_="${1}"
 	local -n _dcts_w_="${2}"
@@ -509,12 +623,16 @@ _whiptail_calc_text_size_() {
 	set_screen_size
 	local -i _dcts_hmax_=$((LINES - D["WindowRowsAdjust"]))
 	local -i _dcts_wmax_=$((COLUMNS - D["WindowColsAdjust"]))
+	_dcts_h_=0
+	_dcts_w_=0
 	if [[ ${_dcts_max_} -eq 1 ]]; then
-		_dcts_h_=${_dcts_hmax_}
-		_dcts_w_=${_dcts_wmax_}
-	else
-		_dcts_h_=0
-		_dcts_w_=0
+		local -i _dcts_rows_
+		_tui_text_rows_into_ _dcts_rows_ "${_dcts_msg_}" "$((_dcts_wmax_ - D["TextColsAdjust"]))"
+		# 5: the borders and the empty lines
+		if [[ _dcts_rows_ -le $((_dcts_hmax_ - D["WhiptailButtonRows"] - 5)) ]]; then
+			_dcts_h_=${_dcts_hmax_}
+			_dcts_w_=${_dcts_wmax_}
+		fi
 	fi
 }
 
@@ -786,6 +904,7 @@ whiptail_inputbox() {
 	local -i Maximized=0
 
 	local -i _n_=0
+	local _DIALOG_SHORT_TEXT_=''
 	_whiptail_parse_options_ WhiptailOptions Maximized _n_ "$@"
 	shift "${_n_}"
 
@@ -793,6 +912,10 @@ whiptail_inputbox() {
 
 	local -i WindowHeight=0 WindowWidth=0
 	_whiptail_calc_text_size_ WindowHeight WindowWidth "${Message}" "${Title}" "${Maximized}"
+	if [[ Maximized -eq 1 && WindowHeight -eq 0 && -n ${_DIALOG_SHORT_TEXT_} ]]; then
+		Message="${_DIALOG_SHORT_TEXT_}"
+		_whiptail_calc_text_size_ WindowHeight WindowWidth "${Message}" "${Title}" "${Maximized}"
+	fi
 
 	local -i result=0
 	_whiptail_ "${WhiptailOptions[@]}" --inputbox "${Message}" "${WindowHeight}" "${WindowWidth}" "$@" || result=$?
@@ -906,6 +1029,7 @@ whiptail_menu() {
 
 	local -i _n_=0
 	local -i _DIALOG_EXIT_BUTTON_=0
+	local _DIALOG_SHORT_TEXT_=''
 	_whiptail_parse_options_ WhiptailOptions Maximized _n_ "$@"
 	shift "${_n_}"
 	local -a Items=("$@")
@@ -927,6 +1051,15 @@ whiptail_menu() {
 	if [[ FieldsPerItem -eq 3 ]]; then
 		_strip_helptext_in_place_ Items 3
 		FieldsPerItem=2
+	fi
+	if [[ -n ${_DIALOG_SHORT_TEXT_} ]]; then
+		set_screen_size
+		local -i TextRows
+		_tui_text_rows_into_ TextRows "${SubTitle}" "$((COLUMNS - D["TextColsAdjust"]))"
+		# 8: the borders, the empty lines, and one line above and below the window
+		if [[ $((TextRows + ItemCount + D["WhiptailButtonRows"] + 8)) -gt LINES ]]; then
+			SubTitle="${_DIALOG_SHORT_TEXT_}"
+		fi
 	fi
 	local -i WindowHeight=0 WindowWidth=0 MenuHeight=0
 	_whiptail_calc_list_size_ WindowHeight WindowWidth MenuHeight "${SubTitle}" "${Maximized}" "${ItemCount}"
@@ -1007,6 +1140,7 @@ whiptail_checklist() {
 		_strip_helptext_in_place_ Items 4
 		FieldsPerItem=3
 	fi
+	_whiptail_cut_items_ Items
 	local -i WindowHeight=0 WindowWidth=0 MenuHeight=0
 	_whiptail_calc_list_size_ WindowHeight WindowWidth MenuHeight "${SubTitle}" "${Maximized}" "${ItemCount}"
 	[[ ${Maximized} -eq 0 ]] && _whiptail_calc_list_width_ WindowWidth "${Title}" "${SubTitle}" "${FieldsPerItem}" "${Items[@]}"
@@ -1086,6 +1220,7 @@ whiptail_radiolist() {
 		_strip_helptext_in_place_ Items 4
 		FieldsPerItem=3
 	fi
+	_whiptail_cut_items_ Items
 	local -i WindowHeight=0 WindowWidth=0 MenuHeight=0
 	_whiptail_calc_list_size_ WindowHeight WindowWidth MenuHeight "${SubTitle}" "${Maximized}" "${ItemCount}"
 	[[ ${Maximized} -eq 0 ]] && _whiptail_calc_list_width_ WindowWidth "${Title}" "${SubTitle}" "${FieldsPerItem}" "${Items[@]}"
@@ -1097,6 +1232,9 @@ whiptail_radiolist() {
 	return ${result}
 }
 
+# Shows every item in a box, where it can be edited. If a window has no room for four boxes
+# (or all, if there are fewer), the text of --short-text: takes the place of SubTitle. If that
+# isn't enough, every item gets one line, and Edit opens it in an input box.
 dialog_inputmenu() {
 	local Title="${1-}"
 	shift || true
@@ -1106,7 +1244,9 @@ dialog_inputmenu() {
 	local -i Maximized=0
 
 	local -i _n_=0
+	local _DIALOG_SHORT_TEXT_=''
 	_dialog_parse_options_ DialogOptions Maximized _n_ "$@"
+	local -a MenuOptions=("${@:1:_n_}")
 	shift "${_n_}"
 	local -a Items=("$@")
 
@@ -1118,6 +1258,20 @@ dialog_inputmenu() {
 		[[ ${_opt_} == "--item-help" ]] && FieldsPerItem=3 && break
 	done
 	local -i ItemCount=$((${#Items[@]} / FieldsPerItem))
+	if [[ ${Maximized} -eq 1 ]]; then
+		local -i BoxRows=$((3 * (ItemCount < 4 ? ItemCount : 4)))
+		local -i ListRows
+		_dialog_list_rows_into_ ListRows "${SubTitle}"
+		if [[ ListRows -lt BoxRows && -n ${_DIALOG_SHORT_TEXT_} ]]; then
+			SubTitle="${_DIALOG_SHORT_TEXT_}"
+			_dialog_list_rows_into_ ListRows "${SubTitle}"
+		fi
+		if [[ ListRows -lt BoxRows ]]; then
+			local -i result=0
+			_dialog_inputmenu_lines_ "${Title}" "${SubTitle}" || result=$?
+			return ${result}
+		fi
+	fi
 	local -i WindowHeight=0 WindowWidth=0 MenuHeight=0
 	_dialog_calc_list_size_ WindowHeight WindowWidth MenuHeight "${SubTitle}" "${Maximized}" "${ItemCount}"
 	[[ ${Maximized} -eq 0 ]] && _dialog_calc_list_width_ WindowWidth "${Title}" "${SubTitle}" "${FieldsPerItem}" "${Items[@]}"
@@ -1129,6 +1283,33 @@ dialog_inputmenu() {
 	_dialog_ "${DialogOptions[@]}" --inputmenu "${StyledSubTitle}" "${WindowHeight}" "${WindowWidth}" "${MenuHeight}" "${Items[@]}" || result=$?
 	echo -n "${S["BS"]}" >&2
 	return ${result}
+}
+
+# _dialog_inputmenu_lines_ Title SubTitle
+# Uses the MenuOptions, Items and FieldsPerItem of dialog_inputmenu, and has the same output.
+_dialog_inputmenu_lines_() {
+	local Title="${1}"
+	local SubTitle="${2}"
+	local Tag="" Value=""
+	local -i i result
+	while true; do
+		result=0
+		tui_menu_into Tag "${Title}" "${SubTitle}" "${MenuOptions[@]}" ${Tag:+"--default-item:${Tag}"} "${Items[@]}" || result=$?
+		if [[ result -ne DIALOG_EXTRA ]]; then
+			printf '%s\n' "${Tag}"
+			return ${result}
+		fi
+		for ((i = 0; i < ${#Items[@]}; i += FieldsPerItem)); do
+			if [[ ${Items[i]} == "${Tag}" ]]; then
+				Value="${Items[i + 1]}"
+				break
+			fi
+		done
+		if tui_inputbox_into Value "${Title}" "${SubTitle}\n\n${Tag#"${Tag%%[! ]*}"}:" --maximized "${Value}"; then
+			printf 'RENAMED %s %s\n' "${Tag}" "${Value}"
+			return ${DIALOG_EXTRA}
+		fi
+	done
 }
 
 invalid_tui_button() {
