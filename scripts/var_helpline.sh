@@ -20,6 +20,8 @@ test_var_helpline() {
 	notice "[SONARR__NETWORK_MODE]          = [$(run_script 'var_helpline' SONARR__NETWORK_MODE)]"
 	notice "[SONARR__VOLUME_CONFIG]         = [$(run_script 'var_helpline' SONARR__VOLUME_CONFIG)]"
 	notice "[SONARR__PORT_0]                = [$(run_script 'var_helpline' SONARR__PORT_0)]"
+	notice "[SONARR__IP_8989]               = [$(run_script 'var_helpline' SONARR__IP_8989)]"
+	notice "[SONARR__IP_WEB]                = [$(run_script 'var_helpline' SONARR__IP_WEB)]"
 	notice "[SONARR:SONARR__ENABLED]        = [$(run_script 'var_helpline' 'SONARR:SONARR__ENABLED')]"
 	notice "[SONARR__4K__ENABLED]           = [$(run_script 'var_helpline' SONARR__4K__ENABLED)]"
 	notice "[SONARR__UNKNOWN]               = [$(run_script 'var_helpline' SONARR__UNKNOWN)]"

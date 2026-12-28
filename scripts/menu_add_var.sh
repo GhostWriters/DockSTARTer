@@ -127,11 +127,13 @@ menu_add_var() {
 			local APPNAME__TAG="${APPNAME}__TAG"
 			local APPNAME__="               ${APPNAME}__"
 			local APPNAME__ENVIRONMENT_="   ${APPNAME}__ENVIRONMENT_"
+			local APPNAME__IP_="            ${APPNAME}__IP_"
 			local APPNAME__PORT_="          ${APPNAME}__PORT_"
 			local APPNAME__VOLUME_="        ${APPNAME}__VOLUME_"
 			local -a TemplateOptions=(
 				"${APPNAME__}"
 				"${APPNAME__ENVIRONMENT_}"
+				"${APPNAME__IP_}"
 				"${APPNAME__PORT_}"
 				"${APPNAME__VOLUME_}"
 			)
@@ -155,6 +157,7 @@ menu_add_var() {
 			local -A OptionHelpLine=(
 				["${APPNAME__}"]="Complete this with any variable you want."
 				["${APPNAME__ENVIRONMENT_}"]="Complete this with a var to use in the {{|Highlight|}}environment:{{[-]}} section of your override. Suggest adding to {{|Highlight|}}.env.app.${APPNAME,,}{{[-]}} instead."
+				["${APPNAME__IP_}"]="Complete this with a port number or a name, for the address that a port is open on in the {{|Highlight|}}ports:{{[-]}} section of your override."
 				["${APPNAME__PORT_}"]="Complete this with a var to use in the {{|Highlight|}}ports:{{[-]}} section of your override."
 				["${APPNAME__VOLUME_}"]="Complete this with a var to use in the {{|Highlight|}}volumes:{{[-]}} section of your override."
 				["${APPNAME__CONTAINER_NAME}"]="This can be used in the {{|Highlight|}}container_name:{{[-]}} section in your override."

@@ -17,6 +17,7 @@ appname_is_valid() {
 			ENABLED
 			ENVIRONMENT
 			HOSTNAME
+			IP
 			PORT
 			NETWORK
 			RESTART
@@ -50,6 +51,7 @@ test_appname_is_valid() {
 		"SONARR 4K" invalid
 		"SONARR:" valid
 		SONARR__TAG invalid
+		SONARR__IP invalid
 		SONARR__PORT invalid
 		SONARR__STAGE valid
 		SONARR__PORTAL valid
