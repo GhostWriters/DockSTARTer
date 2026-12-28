@@ -280,6 +280,10 @@ menu_value_prompt() {
 						local Default LanAddress
 						run_script 'var_default_value_into' Default "${VarName}"
 						LanAddress="$(run_script 'detect_lan_address')"
+						if [[ ! ${LanAddress} =~ ^(10|172\.(1[6-9]|2[0-9]|3[01])|192\.168)\. ]]; then
+							# A public address, as on a rented server
+							LanAddress=''
+						fi
 						OptionValue+=(
 							["${DefaultValueOption}"]="${Default}"
 							["All Addresses"]="''"
