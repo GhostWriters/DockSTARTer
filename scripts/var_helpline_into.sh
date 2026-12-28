@@ -66,6 +66,8 @@ var_helpline_into() {
 			*)
 				if [[ ${_vhli_Suffix_} =~ ^PORT_[0-9]+$ ]]; then
 					_vhli_out_="A port number between {{|Highlight|}}0{{[-]}} and {{|Highlight|}}65535{{[-]}}."
+				elif [[ ${_vhli_Suffix_} =~ ^IP_[A-Z0-9_]+$ ]]; then
+					_vhli_out_="IP address that a port is open on (blank for all, {{|Highlight|}}127.0.0.1{{[-]}} for this computer only)."
 				fi
 				;;
 		esac

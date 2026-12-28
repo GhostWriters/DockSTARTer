@@ -254,7 +254,7 @@ menu_value_prompt() {
 					)
 					;;
 				*)
-					if [[ ${VarName} =~ ^${APPNAME}__PORT_[0-9]+$ ]]; then
+					if [[ ${VarName} =~ ^${APPNAME}(___[A-Z0-9]+)?__PORT_[0-9]+$ ]]; then
 						ValueDescription="\n\n Must be an unused port between {{|Highlight|}}0{{[-]}} and {{|Highlight|}}65535{{[-]}}."
 						PossibleOptions+=(
 							"${DefaultValueOption}"
@@ -263,6 +263,28 @@ menu_value_prompt() {
 						run_script 'var_default_value_into' Default "${VarName}"
 						OptionValue+=(
 							["${DefaultValueOption}"]="${Default}"
+						)
+					elif [[ ${VarName} =~ ^${APPNAME}(___[A-Z0-9]+)?__IP_[A-Z0-9_]+$ ]]; then
+						ValueDescription="\n\n The IP address of this computer that a port is open on. Leave it blank for all of its addresses. Names such as {{|Highlight|}}localhost{{[-]}} don't work."
+						PossibleOptions+=(
+							"${DefaultValueOption}"
+							"All Addresses"
+							"This Computer Only"
+							"LAN Address"
+						)
+						OptionHelpLine+=(
+							["All Addresses"]="Every computer that can reach this one can use the port."
+							["This Computer Only"]="Other computers can't use the port, except through an SSH tunnel or a proxy on this one."
+							["LAN Address"]="The port is only open on this computer's address in your home network."
+						)
+						local Default LanAddress
+						run_script 'var_default_value_into' Default "${VarName}"
+						LanAddress="$(run_script 'detect_lan_address')"
+						OptionValue+=(
+							["${DefaultValueOption}"]="${Default}"
+							["All Addresses"]="''"
+							["This Computer Only"]="'127.0.0.1'"
+							["LAN Address"]="${LanAddress:+"'${LanAddress}'"}"
 						)
 					else
 						ValueDescription=""
@@ -481,12 +503,19 @@ menu_value_prompt() {
 							fi
 							;;
 						*)
-							if [[ ${VarName} =~ ^${APPNAME}__PORT_[0-9]+$ ]]; then
+							if [[ ${VarName} =~ ^${APPNAME}(___[A-Z0-9]+)?__PORT_[0-9]+$ ]]; then
 								if [[ ${StrippedValue} =~ ^[0-9]+$ ]] && ((10#${StrippedValue} <= 65535)); then
 									ValueValid="true"
 								else
 									ValueValid="false"
 									tui_error "${Title}" "${DialogHeading}\n\n{{|Highlight|}}${OptionValue["${CurrentValueOption}"]}{{[-]}} is not a valid port. Please try setting {{|Highlight|}}${CleanVarName}{{[-]}} again."
+								fi
+							elif [[ ${VarName} =~ ^${APPNAME}(___[A-Z0-9]+)?__IP_[A-Z0-9_]+$ ]]; then
+								if [[ -z ${StrippedValue} ]] || run_script 'ip_address_is_valid' "${StrippedValue}"; then
+									ValueValid="true"
+								else
+									ValueValid="false"
+									tui_error "${Title}" "${DialogHeading}\n\n{{|Highlight|}}${OptionValue["${CurrentValueOption}"]}{{[-]}} is not a valid IP address. Please try setting {{|Highlight|}}${CleanVarName}{{[-]}} again."
 								fi
 							else
 								ValueValid="true"
