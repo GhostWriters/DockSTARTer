@@ -46,7 +46,7 @@ jobs:
   take:
     name: Take Screenshots
     if: ${{ !inputs.taken }}
-    uses: GhostWriters/DockSTARTer-Docs/.github/workflows/screenshots.yml@1dfcf97585f02c500dd6a4c4c51d38a4415390c3 # main
+    uses: GhostWriters/DockSTARTer-Docs/.github/workflows/screenshots.yml@9a798ce1d252c5b17073547b4ca5116097c31293 # main
     with:
       set: legacy
       tag: ${{ inputs.tag }}
