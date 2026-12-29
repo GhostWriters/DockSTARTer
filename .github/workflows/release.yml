@@ -271,7 +271,6 @@ jobs:
     with:
       tag: ${{ needs.prepare.outputs.version }}
       commit: ${{ github.sha }}
-      repos: '["GhostWriters/DockSTARTer"]'
       base: ${{ github.ref_name }}
     secrets:
       SCREENSHOTS_PAT: ${{ secrets.SCREENSHOTS_PAT }}
@@ -338,16 +337,15 @@ jobs:
             --target "$TARGET" \
             "${flags[@]}"
 
-  docs-screenshots:
-    name: Docs Screenshots
-    needs: [prepare, screenshots, release]
+  docs:
+    name: Rebuild the Docs Site
+    needs: [release]
     # Releases from main only, once out, so the site never shows one that
-    # failed.
-    if: always() && github.ref_name == 'main' && needs.release.result == 'success' && needs.screenshots.result == 'success'
-    uses: ./.github/workflows/screenshots.yml
-    with:
-      tag: ${{ needs.prepare.outputs.version }}
-      repos: '["GhostWriters/DockSTARTer-Docs"]'
-      taken: true
-    secrets:
-      SCREENSHOTS_PAT: ${{ secrets.SCREENSHOTS_PAT }}
+    # failed. The site's own workflow retakes its screenshots.
+    if: always() && github.ref_name == 'main' && needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tell DockSTARTer-Docs about the release
+        env:
+          GH_TOKEN: ${{ secrets.SCREENSHOTS_PAT }}
+        run: gh api repos/GhostWriters/DockSTARTer-Docs/dispatches -f event_type=app-update
