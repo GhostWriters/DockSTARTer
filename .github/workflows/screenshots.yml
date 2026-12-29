@@ -1,9 +1,8 @@
 # Takes DockSTARTer's (legacy_*) screenshots for a release with
-# DockSTARTer-Docs' screenshot workflow, then opens pull requests with the
-# changed ones here and in DockSTARTer-Docs, and merges them. release.yml calls
-# it with a release's commit before tagging for this repo, so the tag holds
-# them, and again after the release for DockSTARTer-Docs with the screenshots
-# already taken.
+# DockSTARTer-Docs' screenshot workflow, then opens a pull request with the
+# changed ones and merges it. release.yml calls it with a release's commit
+# before tagging, so the tag holds them. DockSTARTer-Docs takes its own after
+# the release.
 name: Screenshots
 
 on:
@@ -23,18 +22,10 @@ on:
         description: The commit to take them at, before tag exists
         type: string
         default: ''
-      repos:
-        description: A JSON list of the repositories to open pull requests in
-        type: string
-        default: '["GhostWriters/DockSTARTer", "GhostWriters/DockSTARTer-Docs"]'
       base:
-        description: The branch the pull requests go into
+        description: The branch the pull request goes into
         type: string
         default: main
-      taken:
-        description: Use the screenshots artifact an earlier job of this run took
-        type: boolean
-        default: false
     secrets:
       SCREENSHOTS_PAT:
         required: true
@@ -45,7 +36,6 @@ permissions:
 jobs:
   take:
     name: Take Screenshots
-    if: ${{ !inputs.taken }}
     uses: GhostWriters/DockSTARTer-Docs/.github/workflows/screenshots.yml@9a798ce1d252c5b17073547b4ca5116097c31293 # main
     with:
       set: legacy
@@ -55,19 +45,13 @@ jobs:
   pull-request:
     name: Open Pull Request
     needs: [take]
-    if: ${{ !cancelled() && (needs.take.result == 'success' || inputs.taken) }}
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        # A manual run has no repos input.
-        repo: ${{ fromJSON(inputs.repos || '["GhostWriters/DockSTARTer", "GhostWriters/DockSTARTer-Docs"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ matrix.repo }}
           token: ${{ secrets.SCREENSHOTS_PAT }}
+          # A manual run has no base input.
           ref: ${{ inputs.base || 'main' }}
           path: repo
 
@@ -81,21 +65,13 @@ jobs:
         working-directory: repo
         env:
           GH_TOKEN: ${{ secrets.SCREENSHOTS_PAT }}
-          REPO: ${{ matrix.repo }}
           TAG: ${{ inputs.tag }}
           BASE: ${{ inputs.base || 'main' }}
         run: |
           set -euo pipefail
           tag="${TAG:-$(gh release view --repo GhostWriters/DockSTARTer --json tagName --jq .tagName)}"
           cp ../screenshots/*.png docs/assets/
-          # The site records the versions its screenshots show; see its deploy.yml.
-          paths=(docs/assets)
-          if [[ ${REPO} == GhostWriters/DockSTARTer-Docs ]]; then
-            mkdir -p screenshots/versions
-            cp ../screenshots/versions/* screenshots/versions/
-            paths+=(screenshots/versions)
-          fi
-          if [[ -z $(git status --porcelain -- "${paths[@]}") ]]; then
+          if [[ -z $(git status --porcelain -- docs/assets) ]]; then
             echo "No screenshots changed."
             exit 0
           fi
@@ -103,16 +79,16 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -b "${branch}"
-          git add -- "${paths[@]}"
+          git add -- docs/assets
           git commit -q -m "Update the DockSTARTer screenshots for ${tag}"
           git push -f origin "${branch}"
           # A rerun updates the branch of a pull request still open; after a
           # merge it opens a new one.
-          if [[ -z $(gh pr list --repo "${REPO}" --head "${branch}" --state open --json number --jq '.[].number') ]]; then
-            gh pr create --repo "${REPO}" --base "${BASE}" --head "${branch}" \
+          if [[ -z $(gh pr list --head "${branch}" --state open --json number --jq '.[].number') ]]; then
+            gh pr create --base "${BASE}" --head "${branch}" \
               --title "Update the DockSTARTer screenshots for ${tag}" \
               --body "Taken by the Screenshots workflow for DockSTARTer ${tag}, with the tapes in DockSTARTer-Docs."
           fi
-          # Merged now, skipping this repo's review rule as the token's owner
-          # (an admin) may; DockSTARTer-Docs' site redeploys from the merge.
-          gh pr merge "${branch}" --repo "${REPO}" --squash --delete-branch --admin
+          # Merged now, skipping the review rule as the token's owner (an
+          # admin) may.
+          gh pr merge "${branch}" --squash --delete-branch --admin
