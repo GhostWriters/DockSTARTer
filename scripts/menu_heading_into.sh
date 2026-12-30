@@ -53,6 +53,7 @@ menu_heading_into() {
 	local _mhi_AppIsValid_ _mhi_AppIsDeprecated_ _mhi_AppIsDisabled_ _mhi_AppIsUserDefined_
 	local _mhi_VarIsValid_ _mhi_VarIsUserDefined_
 	local _mhi_VarFile_ _mhi_DefaultVarFile_
+	local _mhi_App_Name_=''
 
 	# The app name, or the part of the variable name before its colon, may name
 	# one of the app's other files, such as "immich-database"
@@ -111,6 +112,9 @@ menu_heading_into() {
 				fi
 			fi
 			run_script 'app_nicename_into' _mhi_AppName_ "${_mhi_AppName_}"
+			if [[ -z ${_mhi_AppIsUserDefined_-} ]]; then
+				run_script 'app_displayname_into' _mhi_App_Name_ "${_mhi_AppName_}"
+			fi
 		else
 			_mhi_VarFile_="${COMPOSE_ENV}"
 			_mhi_DefaultVarFile_="${COMPOSE_ENV_DEFAULT_FILE}"
@@ -125,7 +129,7 @@ menu_heading_into() {
 		case "${_mhi_LabelName_}" in
 			Application)
 				if [[ -n ${_mhi_AppName_-} ]]; then
-					_mhi_Heading_[Application]="{{[-]}}${_mhi_Label_[Application]}${_mhi_Highlight_}${_mhi_AppName_}{{[-]}}"
+					_mhi_Heading_[Application]="{{[-]}}${_mhi_Label_[Application]}${_mhi_Highlight_}${_mhi_App_Name_:-${_mhi_AppName_}}{{[-]}}"
 					if [[ ${_mhi_AppIsValid_-} == "Y" ]]; then
 						if [[ ${_mhi_AppIsDeprecated_-} == "Y" ]]; then
 							_mhi_Heading_[Application]+=" {{|HeadingTag|}}${_mhi_Tag_[AppDeprecated]}{{[-]}}"
