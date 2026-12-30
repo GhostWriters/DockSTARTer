@@ -22,7 +22,7 @@ folders_create() {
 		return
 	fi
 	notice \
-		"Creating the folders that the apps need:" \
+		"Creating missing folders:" \
 		"$(printf "   {{|Folder|}}%s{{[-]}}\n" "${MissingFolders[@]}")"
 	for Folder in "${MissingFolders[@]}"; do
 		if [[ -d ${Folder} ]]; then
