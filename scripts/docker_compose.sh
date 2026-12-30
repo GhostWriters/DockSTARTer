@@ -140,39 +140,87 @@ docker_compose() {
 			;;
 	esac
 
+	# Docker creates the folders that a container mounts, for root, when it starts
+	local StartsContainers=''
+	case ${Command} in
+		merge | generate | down | pause | pull | stop | unpause) ;;
+		*) StartsContainers=1 ;;
+	esac
+
 	local -i result=0
-	if run_script 'question_prompt' Y "${Question}" "${Title}" "${ASSUMEYES:+Y}"; then
-		#shellcheck disable=SC2034 # (warning): PipePID is passed by name to tui_pipe_open/close via nameref and appears unused to shellcheck.
-		local -i PipeFD PipePID
-		tui_pipe_open PipeFD PipePID "{{|TitleSuccess|}}${Title}" "${YesNotice}{{[-]}}\n{{|CommandLine|}} ${APPLICATION_COMMAND} --compose ${ComposeInput}"
-		{
-			[[ -n ${YesNotice-} ]] && notice "${YesNotice}"
-			run_script 'require_docker'
-			if run_script 'yml_merge'; then
-				for index in "${!ComposeCommand[@]}"; do
-					local -a Command=(
-						docker compose --project-directory "${COMPOSE_FOLDER}/"
-					)
-					local -a CommandArgs
-					IFS=' ' read -ra CommandArgs <<< "${ComposeCommand[index]}"
-					if ! RunAndLog notice "" error "Failed to run compose." "${Command[@]}" "${CommandArgs[@]}"; then
-						result=1
-						break
+	if ! run_script 'question_prompt' Y "${Question}" "${Title}" "${ASSUMEYES:+Y}"; then
+		docker_compose_declined "${Title}" "${NoNotice}"
+		return 0
+	fi
+
+	local SubTitle="${YesNotice}{{[-]}}\n{{|CommandLine|}} ${APPLICATION_COMMAND} --compose ${ComposeInput}"
+	local -a ComposeFolders=() UnsureFolders=()
+	local Confirmed=''
+	#shellcheck disable=SC2034 # (warning): PipePID is passed by name to tui_pipe_open/close via nameref and appears unused to shellcheck.
+	local -i PipeFD PipePID
+	tui_pipe_open PipeFD PipePID "{{|TitleSuccess|}}${Title}" "${SubTitle}"
+	{
+		[[ -n ${YesNotice-} ]] && notice "${YesNotice}"
+		run_script 'require_docker'
+		if ! run_script 'yml_merge'; then
+			result=1
+		elif [[ -n ${StartsContainers} ]]; then
+			run_script 'composefolders_into_array' ComposeFolders
+			if [[ -z ${ASSUMEYES-} ]]; then
+				local Folder
+				for Folder in "${ComposeFolders[@]}"; do
+					if run_script 'folder_may_be_unmounted' "${Folder}"; then
+						UnsureFolders+=("${Folder}")
 					fi
 				done
-			else
-				result=1
 			fi
-		} >&${PipeFD} 2>&1 || true
+			if [[ -n ${UnsureFolders[*]-} ]] && in_tui_box; then
+				notice "Some folders don't exist. Press Enter to choose what to do."
+			fi
+		fi
+	} >&${PipeFD} 2>&1 || true
+
+	if [[ -n ${UnsureFolders[*]-} ]]; then
 		tui_pipe_close PipeFD PipePID
-	else
-		#shellcheck disable=SC2034 # (warning): PipePID is passed by name to tui_pipe_open/close via nameref and appears unused to shellcheck.
-		local -i PipeFD PipePID
-		tui_pipe_open PipeFD PipePID "{{|TitleError|}}${Title}" "${NoNotice}"
-		{ [[ -n ${NoNotice-} ]] && notice "${NoNotice}" || true; } >&${PipeFD} 2>&1
-		tui_pipe_close PipeFD PipePID
+		if ! run_script 'composefolders_confirm' "${UnsureFolders[@]}"; then
+			docker_compose_declined "${Title}" "${NoNotice}"
+			return 0
+		fi
+		Confirmed=1
+		tui_pipe_open PipeFD PipePID "{{|TitleSuccess|}}${Title}" "${SubTitle}"
 	fi
+
+	if [[ ${result} == 0 ]]; then
+		{
+			if [[ -n ${ComposeFolders[*]-} ]]; then
+				run_script 'composefolders_create' "${Confirmed}" "${ComposeFolders[@]}"
+			fi
+			for index in "${!ComposeCommand[@]}"; do
+				local -a Command=(
+					docker compose --project-directory "${COMPOSE_FOLDER}/"
+				)
+				local -a CommandArgs
+				IFS=' ' read -ra CommandArgs <<< "${ComposeCommand[index]}"
+				if ! RunAndLog notice "" error "Failed to run compose." "${Command[@]}" "${CommandArgs[@]}"; then
+					result=1
+					break
+				fi
+			done
+		} >&${PipeFD} 2>&1 || true
+	fi
+	tui_pipe_close PipeFD PipePID
 	return ${result}
+}
+
+# Shows that nothing is done, as the user answered no.
+docker_compose_declined() {
+	local Title=${1-}
+	local NoNotice=${2-}
+	#shellcheck disable=SC2034 # (warning): PipePID is passed by name to tui_pipe_open/close via nameref and appears unused to shellcheck.
+	local -i PipeFD PipePID
+	tui_pipe_open PipeFD PipePID "{{|TitleError|}}${Title}" "${NoNotice}"
+	{ [[ -n ${NoNotice-} ]] && notice "${NoNotice}" || true; } >&${PipeFD} 2>&1
+	tui_pipe_close PipeFD PipePID
 }
 
 test_docker_compose() {
