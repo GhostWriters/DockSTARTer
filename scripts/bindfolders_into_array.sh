@@ -8,7 +8,8 @@ bindfolders_into_array() {
 	# bindfolders_into_array OutArray [File]
 	#
 	# Returns the folders and files that the services in File (docker-compose.yml if not
-	# given) mount. File has to be in the layout that `docker compose config` writes.
+	# given) mount: for each, its path, and then the one that it has in the container. File has
+	# to be in the layout that `docker compose config` writes.
 	local -n _bfia_out_="${1}"
 	assert_nameref_is_array "${1}"
 	local _bfia_File_=${2:-${DOCKER_COMPOSE_FILE}}
@@ -17,7 +18,7 @@ bindfolders_into_array() {
 		return 0
 	fi
 
-	local _bfia_Line_ _bfia_Part_='' _bfia_Source_=''
+	local _bfia_Line_ _bfia_Part_='' _bfia_Source_='' _bfia_Target_
 	while IFS= read -r _bfia_Line_; do
 		case "${_bfia_Part_}:${_bfia_Line_}" in
 			source:*' target: '*)
@@ -26,7 +27,9 @@ bindfolders_into_array() {
 					_bfia_Source_="${_bfia_Source_//\'\'/\'}"
 				fi
 				if [[ ${_bfia_Source_} == /* ]]; then
-					_bfia_out_+=("${_bfia_Source_//\$\$/\$}")
+					_bfia_Target_="${_bfia_Line_#*target: }"
+					_bfia_Target_="${_bfia_Target_#\'}"
+					_bfia_out_+=("${_bfia_Source_//\$\$/\$}" "${_bfia_Target_%\'}")
 				fi
 				_bfia_Part_=''
 				;;
@@ -52,7 +55,7 @@ test_bindfolders_into_array() {
 		fatal \
 			"Failed to create temporary file." \
 			"Failing command: {{|FailingCommand|}}mktemp -t \"${APPLICATION_NAME}.${FUNCNAME[0]}.XXXXXXXXXX\""
-	# The lines after "source: ", expected result
+	# The lines after "source: ", expected path
 	# shellcheck disable=SC2016 # Expressions don't expand in single quotes, use double quotes for that.
 	local -a Test=(
 		"/plain" "/plain"
@@ -77,15 +80,15 @@ test_bindfolders_into_array() {
 				"        target: /a" \
 				"      - type: bind" \
 				"        source: ${Test[i]}" \
-				"        target: /b" \
+				"        target: '/b'" \
 				"        bind: {}" \
 				> "${TestFile}"
 			local -a Folders
 			run_script 'bindfolders_into_array' Folders "${TestFile}"
 			printf '%s\n' \
 				"${Test[i]//$'\n'/|}" \
-				"${Test[i + 1]}" \
-				"${Folders[*]-}"
+				"${Test[i + 1]:+${Test[i + 1]} in /b}" \
+				"${Folders[0]-}${Folders[1]:+ in ${Folders[1]}}"
 		done
 	) || result=$?
 	rm -f "${TestFile}"

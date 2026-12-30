@@ -110,6 +110,13 @@ folder_is_empty() {
 	)
 }
 
+# True for an empty folder of root's that the user can't write to, as Docker creates them,
+# and as the folder of a disk that isn't mounted is.
+folder_is_closed() {
+	local dir=${1}
+	[[ -d ${dir} && ! -w ${dir} && $(${STAT} -L -c %u "${dir}") == 0 ]] && folder_is_empty "${dir}"
+}
+
 # True when a folder in USER_APPS_FOLDER is newer than SentinelFile. Adding,
 # removing or renaming a user template changes its parent folder's time, which
 # a check of the template's own files misses when they keep older times.

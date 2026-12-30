@@ -7,16 +7,27 @@ declare -a _dependencies_list=()
 folders_create() {
 	# folders_create Folder...
 	#
-	# Creates each Folder, and the ones it's in, for the user that runs the apps. Those
-	# that exist already aren't changed.
+	# Creates each Folder that the apps need, and the ones it's in, for the user that runs
+	# the apps. Those that exist already aren't changed.
+	local -a MissingFolders=()
 	local Folder
 	for Folder in "$@"; do
 		# This also follows a link to somewhere that doesn't exist
 		Folder="$(realpath -m "${Folder}" 2> /dev/null || printf '%s' "${Folder}")"
+		if [[ ! -d ${Folder} ]]; then
+			MissingFolders+=("${Folder}")
+		fi
+	done
+	if [[ ${#MissingFolders[@]} -eq 0 ]]; then
+		return
+	fi
+	notice \
+		"Creating the folders that the apps need:" \
+		"$(printf "   {{|Folder|}}%s{{[-]}}\n" "${MissingFolders[@]}")"
+	for Folder in "${MissingFolders[@]}"; do
 		if [[ -d ${Folder} ]]; then
 			continue
 		fi
-		notice "Creating folder '{{|Folder|}}${Folder}{{[-]}}'"
 		local FirstFolder="${Folder}"
 		while [[ -n ${FirstFolder%/*} && ! -e ${FirstFolder%/*} ]]; do
 			FirstFolder="${FirstFolder%/*}"

@@ -194,6 +194,7 @@ docker_compose() {
 		{
 			if [[ -n ${ComposeFolders[*]-} ]]; then
 				run_script 'composefolders_create' "${Confirmed}" "${ComposeFolders[@]}"
+				run_script 'starterfiles_copy'
 			fi
 			for index in "${!ComposeCommand[@]}"; do
 				local -a Command=(
