@@ -109,7 +109,6 @@ commands_yml_merge() {
 				error "File '{{|File|}}${main_yml}{{[-]}}' does not exist."
 				return 1
 			fi
-			run_script 'appfolders_create' "${APPNAME}"
 		else
 			error "Folder '{{|Folder|}}${APP_FOLDER}/{{[-]}}' does not exist."
 			return 1
