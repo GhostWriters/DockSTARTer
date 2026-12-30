@@ -21,7 +21,7 @@ env_format_lines() {
 	local -a CurrentEnvLines=()
 	run_script 'env_lines_into_array' CurrentEnvLines "${CurrentEnvFile}"
 
-	local AppName=''
+	local App_Name=''
 	local AppDescription=''
 	local AppIsUserDefined=''
 	local -a FormattedEnvLines=()
@@ -41,10 +41,12 @@ env_format_lines() {
 		# APPNAME is specified and added, output main app heading
 		if run_script 'app_is_user_defined' "${APPNAME}"; then
 			AppIsUserDefined='Y'
+			run_script 'app_nicename_into' App_Name "${APPNAME}"
+		else
+			run_script 'app_displayname_into' App_Name "${APPNAME}"
 		fi
-		run_script 'app_nicename_into' AppName "${APPNAME}"
 		AppDescription="$(run_script 'app_description' "${APPNAME}" | wordwrap_pipe 75)"
-		local HeadingTitle="${AppName}"
+		local HeadingTitle="${App_Name}"
 		if [[ ${AppIsUserDefined} == Y ]]; then
 			HeadingTitle+="${AppUserDefinedTag}"
 		else
@@ -139,8 +141,8 @@ env_format_lines() {
 			if [[ -z ${APPNAME-} || ${AppIsUserDefined} != Y ]]; then
 				# Add the "User Defined" heading
 				local HeadingTitle
-				if [[ -n ${AppName-} ]]; then
-					HeadingTitle="${AppName}${UserDefinedVarsTag}"
+				if [[ -n ${App_Name-} ]]; then
+					HeadingTitle="${App_Name}${UserDefinedVarsTag}"
 				else
 					HeadingTitle="${GlobalVarsHeading}${UserDefinedGlobalVarsTag}"
 				fi

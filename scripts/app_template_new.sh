@@ -12,7 +12,7 @@ declare -a _dependencies_list=(
 # folder's copy, else the templates repo's). In file contents, <APPNAME>,
 # <AppName> and <appname> become the name in upper case, as typed, and in
 # lower case; file names use the same words without brackets. <App Name>, the
-# name that DockSTARTer2 shows, also becomes the name as typed. The
+# name that the menus show, also becomes the name as typed. The
 # <__instance> tokens are left for app_instance_file_into. Mirrors
 # DockSTARTer2's --app-template-new.
 app_template_new() {

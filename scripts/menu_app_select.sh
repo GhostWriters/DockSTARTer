@@ -57,10 +57,10 @@ menu_app_select() {
 		run_script 'app_list_added_into_array' AddedApps
 		update_gauge 1
 
-		run_script 'app_filter_runnable_into_array' AddedApps "${AddedApps[@]-}"
+		run_script 'app_filter_runnable_into_array' AddedApps "${AddedApps[@]}"
 		update_gauge 1
 
-		run_script 'app_nicename_from_template_into_array' AddedApps "${AddedApps[@]-}"
+		run_script 'app_nicename_from_template_into_array' AddedApps "${AddedApps[@]}"
 		update_gauge 1
 
 		if [[ -n ${AddedApps[*]-} ]]; then
@@ -118,6 +118,9 @@ menu_app_select() {
 		local LastAppLetter=''
 		local -A AppNameOf=() # by App_Name, the name shown
 		for AppName in "${AllApps[@]}"; do
+			AppNameOf["${AppName}"]="${AppName}"
+		done
+		for AppName in "${AllApps[@]}"; do
 			local AppLetter=${AppName:0:1}
 			AppLetter=${AppLetter^^}
 			if [[ -n ${LastAppLetter-} && ${LastAppLetter} != "${AppLetter}" ]]; then
@@ -135,14 +138,13 @@ menu_app_select() {
 			elif run_script 'app_is_user_template' "${AppName}"; then
 				AppColor="{{|ListAppUserTemplate|}}"
 			fi
-			local App_Name=''
-			if [[ -n ${AppName} ]]; then
-				run_script 'app_displayname_into' App_Name "${AppName}"
-				if [[ -n ${AppNameOf["${App_Name}"]-} ]]; then
-					App_Name="${AppName}"
-				fi
-				AppNameOf["${App_Name}"]="${AppName}"
+			local App_Name
+			run_script 'app_displayname_into' App_Name "${AppName}"
+			# An app whose display name is taken keeps its own
+			if [[ ${AppNameOf["${App_Name}"]-${AppName}} != "${AppName}" ]]; then
+				App_Name="${AppName}"
 			fi
+			AppNameOf["${App_Name}"]="${AppName}"
 			if [[ ${AppName} =~ ^(${AddedAppsRegex})$ ]]; then
 				AppList+=("${App_Name}" "${AppColor}${AppDescription}" "on")
 			else

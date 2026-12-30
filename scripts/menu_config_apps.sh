@@ -15,6 +15,9 @@ menu_config_apps() {
 		local -a AppOptions=()
 		local -A AppNameOf=() # by App_Name, the name shown
 		for AppName in "${AddedApps[@]}"; do
+			AppNameOf["${AppName}"]="${AppName}"
+		done
+		for AppName in "${AddedApps[@]}"; do
 			local AppDescription
 			run_script 'app_description_into' AppDescription "${AppName}"
 			local AppColor="{{|ListApp|}}" App_Name="${AppName}"
@@ -25,7 +28,8 @@ menu_config_apps() {
 					AppColor="{{|ListAppUserTemplate|}}"
 				fi
 				run_script 'app_displayname_into' App_Name "${AppName}"
-				if [[ -n ${AppNameOf["${App_Name}"]-} ]]; then
+				# An app whose display name is taken keeps its own
+				if [[ ${AppNameOf["${App_Name}"]-${AppName}} != "${AppName}" ]]; then
 					App_Name="${AppName}"
 				fi
 			fi

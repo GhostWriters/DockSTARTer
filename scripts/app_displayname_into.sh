@@ -5,8 +5,9 @@ IFS=$'\n\t'
 declare -a _dependencies_list=()
 
 # app_displayname_into <App_Name> <APPNAME>
-# Sets App_Name to the name that the menus show for a single app: the display name from its
-# template, such as "Home Assistant", or else its "NiceName", which commands and files have.
+# Sets App_Name to the name that the menus and the headings in the .env files show for a
+# single app: the display name from its template, such as "Home Assistant", or else its
+# "NiceName", which commands and file names have.
 # An instance always has its "NiceName", such as "HomeAssistant__Test".
 app_displayname_into() {
 	local -n _adn_out_="${1}"
