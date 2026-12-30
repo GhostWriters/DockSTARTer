@@ -11,7 +11,7 @@ app_image_source_note() {
 	# differs from its last merge and its config folder holds files: each image may
 	# keep the app's settings in a different place. It never changes the folder. With
 	# no record yet, the last merge counts as the default image. VarFile (the global
-	# .env file if not given) expands the app's .folders entries.
+	# .env file if not given) has DOCKER_VOLUME_CONFIG, the folder it's in.
 	local -u APPNAME=${1-}
 	local -l appname=${APPNAME}
 	local Source=${2-}
@@ -57,55 +57,37 @@ _app_image_source_name_() {
 	fi
 }
 
-# Returns true if any of appname's config folders (.folders entries in
-# DOCKER_VOLUME_CONFIG) holds files, setting OutVar to the first that does. One
-# that can't be read counts as used; one that doesn't exist doesn't.
+# Returns true if appname's folder in DOCKER_VOLUME_CONFIG holds files, setting OutVar
+# to that folder, or to blank if it isn't known. One that can't be read counts as used; one
+# that doesn't exist doesn't.
 _app_image_source_used_config_folder_() {
 	local -n _aisucf_out_="${1}"
 	local -l _aisucf_appname_=${2-}
 	local _aisucf_VarFile_=${3-}
-	_aisucf_out_=""
 
-	local _aisucf_FoldersFile_
-	run_script 'app_instance_file_into' _aisucf_FoldersFile_ "${_aisucf_appname_}" "*.folders"
-	if [[ ! -f ${_aisucf_FoldersFile_} ]]; then
-		return 1
+	# shellcheck disable=SC2016 # Expressions don't expand in single quotes, use double quotes for that.
+	_aisucf_out_="$(run_script 'expand_vars_using_varfile' '${DOCKER_VOLUME_CONFIG}' '' "${_aisucf_VarFile_}")"
+	if [[ ${_aisucf_out_} != /* ]]; then
+		_aisucf_out_=""
+		return 0
 	fi
-	local -a _aisucf_Lines_=()
-	readarray -t _aisucf_Lines_ < "${_aisucf_FoldersFile_}"
-	local _aisucf_Line_
-	for _aisucf_Line_ in "${_aisucf_Lines_[@]}"; do
-		_aisucf_Line_="${_aisucf_Line_#"${_aisucf_Line_%%[![:space:]]*}"}"
-		_aisucf_Line_="${_aisucf_Line_%"${_aisucf_Line_##*[![:space:]]}"}"
-		if [[ -z ${_aisucf_Line_} || ${_aisucf_Line_} == "#"* || ${_aisucf_Line_} != *DOCKER_VOLUME_CONFIG* ]]; then
-			continue
+	_aisucf_out_="${_aisucf_out_%/}/${_aisucf_appname_}"
+	if [[ ! -e ${_aisucf_out_} ]]; then
+		# Missing, unless its nearest existing parent can't be searched, which hides
+		# whether it exists.
+		local _aisucf_Parent_="${_aisucf_out_%/*}"
+		while [[ -n ${_aisucf_Parent_} && ! -e ${_aisucf_Parent_} ]]; do
+			_aisucf_Parent_="${_aisucf_Parent_%/*}"
+		done
+		if [[ -z ${_aisucf_Parent_} || -x ${_aisucf_Parent_} ]]; then
+			return 1
 		fi
-		local _aisucf_Folder_
-		_aisucf_Folder_="$(run_script 'expand_vars_using_varfile' "${_aisucf_Line_}" "" "${_aisucf_VarFile_}")"
-		if [[ -z ${_aisucf_Folder_} ]]; then
-			continue
-		fi
-		if [[ ! -e ${_aisucf_Folder_} ]]; then
-			# Missing, unless its nearest existing parent can't be searched, which
-			# hides whether it exists.
-			local _aisucf_Parent_="${_aisucf_Folder_%/*}"
-			while [[ -n ${_aisucf_Parent_} && ! -e ${_aisucf_Parent_} ]]; do
-				_aisucf_Parent_="${_aisucf_Parent_%/*}"
-			done
-			if [[ -z ${_aisucf_Parent_} || -x ${_aisucf_Parent_} ]]; then
-				continue
-			fi
-		fi
-		if [[ ! -r ${_aisucf_Folder_} || ! -x ${_aisucf_Folder_} ]] || (
-			shopt -s nullglob dotglob
-			local -a Entries=("${_aisucf_Folder_}"/*)
-			((${#Entries[@]} > 0))
-		); then
-			_aisucf_out_="${_aisucf_Folder_}"
-			return 0
-		fi
-	done
-	return 1
+	fi
+	[[ ! -r ${_aisucf_out_} || ! -x ${_aisucf_out_} ]] || (
+		shopt -s nullglob dotglob
+		local -a Entries=("${_aisucf_out_}"/*)
+		((${#Entries[@]} > 0))
+	)
 }
 
 test_app_image_source_note() {
@@ -116,7 +98,6 @@ test_app_image_source_note() {
 	VarFile=$(mktemp -t "${APPLICATION_NAME}.${FUNCNAME[0]}.VarFile.XXXXXXXXXX")
 	printf "DOCKER_VOLUME_CONFIG='%s'\n" "${AppData}" > "${VarFile}"
 	mkdir -p "${TEMPLATES_FOLDER}/${TestApp}"
-	printf '%s\n' "# A comment" "\${DOCKER_VOLUME_CONFIG}/${TestApp}<__instance>" > "${TEMPLATES_FOLDER}/${TestApp}/${TestApp}.folders"
 
 	# Each step: what it does, the source merged with, and the warnings expected.
 	local -a Test=(
@@ -126,21 +107,29 @@ test_app_image_source_note() {
 		"Switch, config folder holds files" "" "now runs its default image instead of the 'hotio' image"
 		"Same source again" "" "none"
 		"No record, config folder holds files" "hotio" "now runs the 'hotio' image instead of its default image"
+		"Switch, config folder isn't known" "" "now runs its default image instead of the 'hotio' image"
 	)
 	if [[ ${EUID} -ne 0 ]]; then
 		# Root can search any folder.
 		Test+=(
-			"Switch, parent folder can't be searched" "" "now runs its default image instead of the 'hotio' image"
+			"Switch, parent folder can't be searched" "hotio" "now runs the 'hotio' image instead of its default image"
 		)
 	fi
 	local -i result=0
 	run_unit_tests_pipe "App" "App" "${ForcePass}" < <(
 		for ((i = 0; i < ${#Test[@]}; i += 3)); do
 			case ${Test[i]} in
-				"Switch, empty config folder") mkdir -p "${AppData}/${TestApp}" ;;
+				"Switch, empty config folder")
+					# The one of another instance isn't empty
+					mkdir -p "${AppData}/${TestApp}" "${AppData}/${TestApp}__4k/config"
+					;;
 				"Switch, config folder holds files") printf 'x\n' > "${AppData}/${TestApp}/settings.conf" ;;
 				"No record, config folder holds files") rm -f "${INSTANCES_FOLDER}/${TestApp}/.image_source" ;;
-				"Switch, parent folder can't be searched") chmod 000 "${AppData}" ;;
+				"Switch, config folder isn't known") : > "${VarFile}" ;;
+				"Switch, parent folder can't be searched")
+					printf "DOCKER_VOLUME_CONFIG='%s'\n" "${AppData}" > "${VarFile}"
+					chmod 000 "${AppData}"
+					;;
 			esac
 			local Output Result="none"
 			Output="$(run_script 'app_image_source_note' "${TestApp}" "${Test[i + 1]}" "${VarFile}" 2>&1)"
