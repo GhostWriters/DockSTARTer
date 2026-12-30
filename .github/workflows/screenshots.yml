@@ -36,7 +36,7 @@ permissions:
 jobs:
   take:
     name: Take Screenshots
-    uses: GhostWriters/DockSTARTer-Docs/.github/workflows/screenshots.yml@673810c3299d0b137d2cc1d990229723eadffe07 # main
+    uses: GhostWriters/DockSTARTer-Docs/.github/workflows/screenshots.yml@b3e2719ba55e2b5eadec9af6a852fc7906dff05e # main
     with:
       set: legacy
       tag: ${{ inputs.tag }}
