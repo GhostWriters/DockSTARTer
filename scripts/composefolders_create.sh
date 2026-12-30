@@ -22,7 +22,7 @@ composefolders_create() {
 			else
 				MissingFolders+=("${Folder}")
 			fi
-		elif [[ -d ${Folder} && ! -w ${Folder} && $(${STAT} -L -c %u "${Folder}") == 0 ]] && folder_is_empty "${Folder}"; then
+		elif folder_is_closed "${Folder}"; then
 			warn \
 				"The folder '{{|Folder|}}${Folder}{{[-]}}' is empty and belongs to root, so your apps may not be able to write to it." \
 				"If a disk or a network share belongs there, it may not be mounted." \
@@ -38,7 +38,6 @@ composefolders_create() {
 			"{{|ApplicationName|}}${APPLICATION_NAME}{{[-]}} doesn't create what's missing, so Docker will, and your apps may not be able to write there."
 	fi
 	if [[ -n ${MissingFolders[*]-} ]]; then
-		notice "Creating the folders that the apps need."
 		run_script 'folders_create' "${MissingFolders[@]}"
 	fi
 }
