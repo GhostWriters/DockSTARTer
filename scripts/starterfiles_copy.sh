@@ -40,7 +40,7 @@ starterfiles_copy() {
 		return
 	fi
 	notice \
-		"Copying the config files that the apps need to start:" \
+		"Copying default config files:" \
 		"$(printf "   {{|File|}}%s{{[-]}}\n" "${Targets[@]}")"
 	for i in "${!Targets[@]}"; do
 		if cp "${Sources[i]}" "${Targets[i]}" 2> /dev/null || sudo cp "${Sources[i]}" "${Targets[i]}"; then
