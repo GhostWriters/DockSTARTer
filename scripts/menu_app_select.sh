@@ -57,10 +57,10 @@ menu_app_select() {
 		run_script 'app_list_added_into_array' AddedApps
 		update_gauge 1
 
-		run_script 'app_filter_runnable_into_array' AddedApps "${AddedApps[@]-}"
+		run_script 'app_filter_runnable_into_array' AddedApps "${AddedApps[@]}"
 		update_gauge 1
 
-		run_script 'app_nicename_from_template_into_array' AddedApps "${AddedApps[@]-}"
+		run_script 'app_nicename_from_template_into_array' AddedApps "${AddedApps[@]}"
 		update_gauge 1
 
 		if [[ -n ${AddedApps[*]-} ]]; then
@@ -116,6 +116,10 @@ menu_app_select() {
 		update_gauge 0 "${ProcessAppList}" "_Waiting_" "_InProgress_"
 
 		local LastAppLetter=''
+		local -A AppNameOf=() # by App_Name, the name shown
+		for AppName in "${AllApps[@]}"; do
+			AppNameOf["${AppName}"]="${AppName}"
+		done
 		for AppName in "${AllApps[@]}"; do
 			local AppLetter=${AppName:0:1}
 			AppLetter=${AppLetter^^}
@@ -134,10 +138,17 @@ menu_app_select() {
 			elif run_script 'app_is_user_template' "${AppName}"; then
 				AppColor="{{|ListAppUserTemplate|}}"
 			fi
+			local App_Name
+			run_script 'app_displayname_into' App_Name "${AppName}"
+			# An app whose display name is taken keeps its own
+			if [[ ${AppNameOf["${App_Name}"]-${AppName}} != "${AppName}" ]]; then
+				App_Name="${AppName}"
+			fi
+			AppNameOf["${App_Name}"]="${AppName}"
 			if [[ ${AppName} =~ ^(${AddedAppsRegex})$ ]]; then
-				AppList+=("${AppName}" "${AppColor}${AppDescription}" "on")
+				AppList+=("${App_Name}" "${AppColor}${AppDescription}" "on")
 			else
-				AppList+=("${AppName}" "${AppColor}${AppDescription}" "off")
+				AppList+=("${App_Name}" "${AppColor}${AppDescription}" "off")
 			fi
 		done
 		update_gauge 0 "${ProcessAppList}" "_InProgress_" "_Completed_"
@@ -178,6 +189,12 @@ menu_app_select() {
 		fi
 		case ${DIALOG_BUTTONS[SelectedAppsDialogButtonPressed]-} in
 			OK)
+				local -i Index
+				for Index in "${!SelectedApps[@]}"; do
+					if [[ -n ${SelectedApps[Index]} ]]; then
+						SelectedApps[Index]="${AppNameOf["${SelectedApps[Index]}"]}"
+					fi
+				done
 				local -a AppsToAdd AppsToRemove
 				local RemoveCommand="${APPLICATION_COMMAND} --remove"
 				local AddCommand="${APPLICATION_COMMAND} --add"

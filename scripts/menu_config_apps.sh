@@ -13,16 +13,28 @@ menu_config_apps() {
 		run_script 'app_list_referenced_into_array' ReferencedApps
 		run_script 'app_nicename_into_array' AddedApps "${ReferencedApps[@]}"
 		local -a AppOptions=()
+		local -A AppNameOf=() # by App_Name, the name shown
+		for AppName in "${AddedApps[@]}"; do
+			AppNameOf["${AppName}"]="${AppName}"
+		done
 		for AppName in "${AddedApps[@]}"; do
 			local AppDescription
 			run_script 'app_description_into' AppDescription "${AppName}"
+			local AppColor="{{|ListApp|}}" App_Name="${AppName}"
 			if run_script 'app_is_user_defined' "${AppName}"; then
-				AppOptions+=("${AppName}" "{{|ListAppUserDefined|}}${AppDescription}")
-			elif run_script 'app_is_user_template' "${AppName}"; then
-				AppOptions+=("${AppName}" "{{|ListAppUserTemplate|}}${AppDescription}")
+				AppColor="{{|ListAppUserDefined|}}"
 			else
-				AppOptions+=("${AppName}" "{{|ListApp|}}${AppDescription}")
+				if run_script 'app_is_user_template' "${AppName}"; then
+					AppColor="{{|ListAppUserTemplate|}}"
+				fi
+				run_script 'app_displayname_into' App_Name "${AppName}"
+				# An app whose display name is taken keeps its own
+				if [[ ${AppNameOf["${App_Name}"]-${AppName}} != "${AppName}" ]]; then
+					App_Name="${AppName}"
+				fi
 			fi
+			AppNameOf["${App_Name}"]="${AppName}"
+			AppOptions+=("${App_Name}" "${AppColor}${AppDescription}")
 		done
 		AppOptions+=("${AddApplicationText}" "")
 		local -a AppChoiceDialog=(
@@ -43,7 +55,7 @@ menu_config_apps() {
 				if [[ ${AppChoice} == "${AddApplicationText}" ]]; then
 					run_script 'menu_add_app'
 				else
-					run_script 'menu_config_vars' "${AppChoice}"
+					run_script 'menu_config_vars' "${AppNameOf["${AppChoice}"]}"
 				fi
 				;;
 			CANCEL | ESC) # Back

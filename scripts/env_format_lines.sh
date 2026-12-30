@@ -21,7 +21,7 @@ env_format_lines() {
 	local -a CurrentEnvLines=()
 	run_script 'env_lines_into_array' CurrentEnvLines "${CurrentEnvFile}"
 
-	local AppName=''
+	local App_Name=''
 	local AppDescription=''
 	local AppIsUserDefined=''
 	local -a FormattedEnvLines=()
@@ -39,12 +39,16 @@ env_format_lines() {
 	fi
 	if [[ -n ${APPNAME-} ]]; then
 		# APPNAME is specified and added, output main app heading
+		local AppName
+		run_script 'app_nicename_into' AppName "${APPNAME}"
+		App_Name="${AppName}"
 		if run_script 'app_is_user_defined' "${APPNAME}"; then
 			AppIsUserDefined='Y'
+		else
+			run_script 'app_displayname_into' App_Name "${APPNAME}"
 		fi
-		run_script 'app_nicename_into' AppName "${APPNAME}"
 		AppDescription="$(run_script 'app_description' "${APPNAME}" | wordwrap_pipe 75)"
-		local HeadingTitle="${AppName}"
+		local HeadingTitle="${App_Name}"
 		if [[ ${AppIsUserDefined} == Y ]]; then
 			HeadingTitle+="${AppUserDefinedTag}"
 		else
@@ -55,6 +59,9 @@ env_format_lines() {
 		local -a HeadingText=()
 		HeadingText+=("")
 		readarray -t -O ${#HeadingText[@]} HeadingText < <(printf '%b\n' "${HeadingTitle}")
+		if [[ ${App_Name} != "${AppName}" ]]; then
+			HeadingText+=("Name in commands: ${AppName}")
+		fi
 		HeadingText+=("")
 		readarray -t -O ${#HeadingText[@]} HeadingText < <(printf '%b\n' "${AppDescription}")
 		HeadingText+=("")
@@ -139,8 +146,8 @@ env_format_lines() {
 			if [[ -z ${APPNAME-} || ${AppIsUserDefined} != Y ]]; then
 				# Add the "User Defined" heading
 				local HeadingTitle
-				if [[ -n ${AppName-} ]]; then
-					HeadingTitle="${AppName}${UserDefinedVarsTag}"
+				if [[ -n ${App_Name-} ]]; then
+					HeadingTitle="${App_Name}${UserDefinedVarsTag}"
 				else
 					HeadingTitle="${GlobalVarsHeading}${UserDefinedGlobalVarsTag}"
 				fi
@@ -247,6 +254,35 @@ test_env_format_lines() {
 		result=1
 	fi
 
-	rm -f "${CurrentEnvFile}" "${DefaultEnvFile}"
+	user_template_test_folder_create
+	mkdir -p "${USER_APPS_FOLDER}/zznames"
+	printf '%s\n' \
+		"services:" \
+		"  zznames<__instance>:" \
+		"    labels:" \
+		'      com.dockstarter.appinfo.displayname: "Zz (New)"' \
+		'      com.dockstarter.appinfo.nicename: "ZzNames<__Instance>"' \
+		> "${USER_APPS_FOLDER}/zznames/zznames.labels.yml"
+	local COMPOSE_ENV
+	COMPOSE_ENV=$(mktemp -t "${APPLICATION_NAME}.${FUNCNAME[0]}.COMPOSE_ENV.XXXXXXXXXX")
+	printf '%s\n' "ZZNAMES__ENABLED='true'" "ZZNAMES__TWO__ENABLED='false'" > "${COMPOSE_ENV}"
+	local -a Test=(
+		ZZNAMES "### Zz (New)|### Name in commands: ZzNames"
+		ZZNAMES__TWO "### ZzNames__Two (Disabled)|###"
+		ZZNAMES__MINE "### Zznames__Mine (User Defined)|###"
+	)
+	run_unit_tests_pipe "App" "App" "" < <(
+		for ((i = 0; i < ${#Test[@]}; i += 2)); do
+			local -a Lines
+			readarray -t Lines < <(run_script 'env_format_lines' "${CurrentEnvFile}" "${DefaultEnvFile}" "${Test[i]}")
+			printf '%s\n' \
+				"${Test[i]}" \
+				"${Test[i + 1]}" \
+				"${Lines[1]}|${Lines[2]}"
+		done
+	) || result=1
+	user_template_test_folder_remove
+
+	rm -f "${CurrentEnvFile}" "${DefaultEnvFile}" "${COMPOSE_ENV}"
 	return ${result}
 }

@@ -11,7 +11,8 @@ declare -a _dependencies_list=(
 # Builds a new user app template from the .TEMPLATE reference (the user
 # folder's copy, else the templates repo's). In file contents, <APPNAME>,
 # <AppName> and <appname> become the name in upper case, as typed, and in
-# lower case; file names use the same words without brackets. The
+# lower case; file names use the same words without brackets. <App Name>, the
+# name that the menus show, also becomes the name as typed. The
 # <__instance> tokens are left for app_instance_file_into. Mirrors
 # DockSTARTer2's --app-template-new.
 app_template_new() {
@@ -54,7 +55,7 @@ app_template_new() {
 		local DestFile="${DestDir}/${Rel}"
 		mkdir -p "$(dirname "${DestFile}")"
 		# App names are letters and digits only, so they are safe in the sed replacements
-		${SED} -e "s/<APPNAME>/${Upper}/g ; s/<AppName>/${AppName}/g ; s/<appname>/${Lower}/g" \
+		${SED} -e "s/<APPNAME>/${Upper}/g ; s/<AppName>/${AppName}/g ; s/<App Name>/${AppName}/g ; s/<appname>/${Lower}/g" \
 			"${SrcFile}" > "${DestFile}" ||
 			fatal \
 				"Failed to create file '{{|File|}}${DestFile}{{[-]}}'." \
@@ -85,15 +86,22 @@ test_app_template_new() {
 		"zzother user:drafts" "OK drafts.d/zzother/zzother.yml"
 		"zz__bad" "FAIL"
 		"zz-bad" "FAIL"
+		"ZzOwnStart" "OK ZzOwnStart zzownstart ZZOWNSTART ZzOwnStart"
 	)
 	run_unit_tests_pipe "App" "App" "${ForcePass}" < <(
 		for ((i = 0; i < ${#Test[@]}; i += 2)); do
 			local -a Args
 			IFS=' ' read -ra Args <<< "${Test[i]}"
 			local Result="FAIL"
+			if [[ ${Args[0]} == ZzOwnStart ]]; then
+				mkdir "${USER_APPS_FOLDER}/.TEMPLATE"
+				echo "<App Name> <appname> <APPNAME> <AppName>" > "${USER_APPS_FOLDER}/.TEMPLATE/appname.yml"
+			fi
 			if run_script 'app_template_new' "${Args[@]}" &> /dev/null; then
 				local Lower=${Args[0],,}
-				if [[ -n ${Args[1]-} ]]; then
+				if [[ ${Args[0]} == ZzOwnStart ]]; then
+					Result="OK $(< "${USER_APPS_FOLDER}/${Lower}/${Lower}.yml")"
+				elif [[ -n ${Args[1]-} ]]; then
 					local File="drafts.d/${Lower}/${Lower}.yml"
 					[[ -f ${USER_APPS_FOLDER}/${File} ]] || File="missing"
 					Result="OK ${File}"
