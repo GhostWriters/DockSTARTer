@@ -14,7 +14,7 @@ menu_value_prompt() {
 		return
 	fi
 
-	local APPNAME AppName
+	local APPNAME AppName App_Name
 
 	local VarDeletedTag="{{|Highlight|}}[*DELETED*]"
 
@@ -37,6 +37,10 @@ menu_value_prompt() {
 			VarType="APP"
 		fi
 		run_script 'app_nicename_into' AppName "${APPNAME}"
+		App_Name="${AppName}"
+		if ! run_script 'app_is_user_defined' "${AppName}"; then
+			run_script 'app_displayname_into' App_Name "${AppName}"
+		fi
 	else
 		Title="Edit Global Variable"
 		VarType="GLOBAL"
@@ -189,11 +193,11 @@ menu_value_prompt() {
 						"Use PrivoxyVPN"
 					)
 					OptionHelpLine+=(
-						["Bridge Network"]="Connects {{|Highlight|}}${AppName}{{[-]}} to the internal Docker bridge network. Same as leaving the value empty."
-						["Host Network"]="Connects {{|Highlight|}}${AppName}{{[-]}} to the host OS's network."
-						["No Network"]="Leaves {{|Highlight|}}${AppName}{{[-]}} without a network connection."
-						["Use Gluetun"]="Connects {{|Highlight|}}${AppName}{{[-]}} to the VPN running in the {{|Highlight|}}Gluetun{{[-]}} container if running."
-						["Use PrivoxyVPN"]="Connects {{|Highlight|}}${AppName}{{[-]}} to the VPN running in the {{|Highlight|}}PrivoxyVPN{{[-]}} container if running."
+						["Bridge Network"]="Connects {{|Highlight|}}${App_Name}{{[-]}} to the internal Docker bridge network. Same as leaving the value empty."
+						["Host Network"]="Connects {{|Highlight|}}${App_Name}{{[-]}} to the host OS's network."
+						["No Network"]="Leaves {{|Highlight|}}${App_Name}{{[-]}} without a network connection."
+						["Use Gluetun"]="Connects {{|Highlight|}}${App_Name}{{[-]}} to the VPN running in the {{|Highlight|}}Gluetun{{[-]}} container if running."
+						["Use PrivoxyVPN"]="Connects {{|Highlight|}}${App_Name}{{[-]}} to the VPN running in the {{|Highlight|}}PrivoxyVPN{{[-]}} container if running."
 					)
 					local Default
 					run_script 'var_default_value_into' Default "${VarName}"

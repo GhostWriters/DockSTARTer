@@ -82,7 +82,7 @@ menu_add_var_select_into() {
 menu_add_var() {
 	local APPNAME=${1-}
 	local appname
-	local AppName
+	local AppName App_Name
 	local VarFile
 	local VarType
 	local VarName=""
@@ -115,6 +115,10 @@ menu_add_var() {
 		local BaseAppName
 		run_script 'appname_strip_service_suffix_into' BaseAppName "${APPNAME}"
 		run_script 'app_nicename_into' AppName "${BaseAppName}"
+		App_Name="${AppName}"
+		if ! run_script 'app_is_user_defined' "${AppName}"; then
+			run_script 'app_displayname_into' App_Name "${AppName}"
+		fi
 	fi
 
 	case "${VarType}" in
@@ -254,7 +258,7 @@ menu_add_var() {
 				fi
 				local ShortHeading
 				run_script 'menu_heading_into' ShortHeading --short ":${AppName}" "${VarNameHeading}"
-				local NameQuestion="What variable would you like to create for application {{|Highlight|}}${AppName}{{[-]}}?"
+				local NameQuestion="What variable would you like to create for application {{|Highlight|}}${App_Name}{{[-]}}?"
 				local SelectValueMenuText="${Heading}\n\n${NameQuestion}"
 				local -a SelectValueDialog=(
 					"${Title}"
@@ -343,7 +347,7 @@ menu_add_var() {
 							tui_error "${Title}" "${Heading}\n\n${ErrorMessage}"
 							continue
 						fi
-						local Question="Create variable {{|Highlight|}}${VarName}{{[-]}} for application {{|Highlight|}}${AppName}{{[-]}}?\n"
+						local Question="Create variable {{|Highlight|}}${VarName}{{[-]}} for application {{|Highlight|}}${App_Name}{{[-]}}?\n"
 						run_script 'menu_heading_into' Heading ":${AppName}" "${VarNameHeading}"
 						if run_script 'question_prompt' N "${Heading}\n\n${Question}" "Create Variable" "${ASSUMEYES:+Y}" "Create" "Back"; then
 							local Default
@@ -370,7 +374,7 @@ menu_add_var() {
 				local InputValueText
 				run_script 'menu_heading_into' Heading "${AppNameHeading}" ""
 				if [[ ${VarType} == APPENV ]]; then
-					InputValueText="${Heading}\n\nWhat variable would you like to create for application {{|Highlight|}}${AppName}{{[-]}}?\n"
+					InputValueText="${Heading}\n\nWhat variable would you like to create for application {{|Highlight|}}${App_Name}{{[-]}}?\n"
 				else # GLOBAL
 					InputValueText="${Heading}\n\nWhat global variable would you like to create?\n"
 				fi
@@ -416,7 +420,7 @@ menu_add_var() {
 						local Question
 						Question="Create variable {{|Highlight|}}${VarName}{{[-]}}?\n"
 						if [[ ${VarType} == "APPENV" ]]; then
-							Question="Create variable {{|Highlight|}}${VarName}{{[-]}} for application {{|Highlight|}}${AppName}{{[-]}}?\n"
+							Question="Create variable {{|Highlight|}}${VarName}{{[-]}} for application {{|Highlight|}}${App_Name}{{[-]}}?\n"
 							if run_script 'question_prompt' N "${Heading}\n\n${Question}" "Create Variable" "${ASSUMEYES:+Y}" "Create" "Back"; then
 								run_script 'var_default_value_into' Default "${appname}:${VarName}"
 								run_script 'menu_heading_into' Heading "${AppNameHeading}" "${VarNameHeading}"
